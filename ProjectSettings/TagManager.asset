@@ -11,6 +11,7 @@ TagManager:
   - BouncePad
   - HiddenPlatform
   - Enemy
+  - Paintable
   layers:
   - Default
   - TransparentFX
@@ -20,8 +21,8 @@ TagManager:
   - UI
   - 
   - 
-  - 
-  - 
+  - Player
+  - Paintable
   - 
   - 
   - 

@@ -54,6 +54,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Assets\TutorialInfo\Scripts\Editor\ReadmeEditor.cs" />
+    <Compile Include="Assets\PaintRush\Editor\LevelDressingPhase2.cs" />
+    <Compile Include="Assets\PaintRush\Editor\FactoryPrefabLibraryBuilder.cs" />
+    <Compile Include="Assets\PaintRush\Editor\ScatterPropsWindow.cs" />
+    <Compile Include="Assets\PaintRush\Editor\PaintRushTagLayerSetup.cs" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine">
