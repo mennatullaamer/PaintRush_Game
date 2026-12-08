@@ -37,6 +37,7 @@ namespace PaintRush
             public Vector3 startPos;
             public Vector3 endPos;
             public Vector3 hitNormal;
+            public PaintColor paintColor;
             public Color color;
             public float elapsed;
             public float totalDuration;
@@ -197,6 +198,7 @@ namespace PaintRush
             shot.startPos = muzzlePos;
             shot.endPos = hitPos;
             shot.hitNormal = hitNormal.sqrMagnitude > 0.001f ? hitNormal.normalized : (muzzlePos - hitPos).normalized;
+            shot.paintColor = paintColor;
             shot.color = c;
             shot.elapsed = 0f;
             shot.totalDuration = Mathf.Max(beamDuration, shotTravelTime + impactDuration);
@@ -227,6 +229,7 @@ namespace PaintRush
             shot.startPos = pos;
             shot.endPos = pos;
             shot.hitNormal = Vector3.up;
+            shot.paintColor = paintColor;
             shot.color = c;
             shot.elapsed = shotTravelTime;
             shot.totalDuration = shotTravelTime + impactDuration;
@@ -328,7 +331,51 @@ namespace PaintRush
             shot.particles.transform.rotation = Quaternion.LookRotation(shot.hitNormal);
             var main = shot.particles.main;
             main.startColor = shot.color * 1.8f;
-            shot.particles.Emit(shot.accepted ? 18 : 8);
+            ConfigureImpactParticles(main, shot.paintColor);
+            shot.particles.Emit(shot.accepted ? GetImpactParticleCount(shot.paintColor) : 8);
+        }
+
+        private static void ConfigureImpactParticles(ParticleSystem.MainModule main, PaintColor paintColor)
+        {
+            // Give each ability a distinct motion signature while keeping the same pooled effect.
+            switch (paintColor)
+            {
+                case PaintColor.Red: // Fast, heavier fragments read as a fracture.
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(3.8f, 7f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.11f);
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+                    main.gravityModifier = 0.9f;
+                    break;
+                case PaintColor.Blue: // Slow, buoyant particles read as cold energy.
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.8f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.17f);
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(0.4f, 0.7f);
+                    main.gravityModifier = 0f;
+                    break;
+                case PaintColor.Yellow: // Quick, light sparks read as an electrical activation.
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(4f, 7.5f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.09f);
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.4f);
+                    main.gravityModifier = 0.08f;
+                    break;
+                default:
+                    main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f, 6f);
+                    main.startSize = new ParticleSystem.MinMaxCurve(0.06f, 0.14f);
+                    main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.42f);
+                    main.gravityModifier = 0.6f;
+                    break;
+            }
+        }
+
+        private static int GetImpactParticleCount(PaintColor paintColor)
+        {
+            switch (paintColor)
+            {
+                case PaintColor.Red: return 24;
+                case PaintColor.Blue: return 16;
+                case PaintColor.Yellow: return 22;
+                default: return 18;
+            }
         }
 
         private void ApplyColorToRenderer(Renderer rend, Color color)

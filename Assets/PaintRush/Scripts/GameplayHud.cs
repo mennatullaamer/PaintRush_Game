@@ -30,6 +30,16 @@ namespace PaintRush
         private string feedback;
         private float feedbackExpires;
 
+        private static readonly Color PausePanel = new(0.035f, 0.055f, 0.085f, 0.98f);
+        private static readonly Color PauseBorder = new(0.24f, 0.32f, 0.42f, 1f);
+        private static readonly Color PauseAccent = new(0.22f, 0.78f, 0.91f, 1f);
+        private static readonly Color PauseRed = new(0.95f, 0.25f, 0.31f, 1f);
+        private static readonly Color PauseBlue = new(0.18f, 0.61f, 0.96f, 1f);
+        private static readonly Color PauseYellow = new(1f, 0.72f, 0.16f, 1f);
+        private readonly float[] pauseButtonHover = new float[3];
+        private readonly bool[] pauseButtonHovered = new bool[3];
+        private float pauseTransition;
+
         private void Awake()
         {
             game = GetComponent<GameManager>();
@@ -81,6 +91,17 @@ namespace PaintRush
             }
         }
 
+        private void Update()
+        {
+            if (game == null) return;
+
+            float target = game.IsPaused ? 1f : 0f;
+            pauseTransition = Mathf.MoveTowards(pauseTransition, target, Time.unscaledDeltaTime * 5f);
+            for (int i = 0; i < pauseButtonHover.Length; i++)
+                pauseButtonHover[i] = Mathf.MoveTowards(pauseButtonHover[i], pauseButtonHovered[i] ? 1f : 0f,
+                    Time.unscaledDeltaTime * 8f);
+        }
+
         private void ShowFeedback(string message)
         {
             feedback = message;
@@ -89,6 +110,15 @@ namespace PaintRush
 
         private void OnGUI()
         {
+            if (game == null)
+                return;
+
+            if (game.IsPaused || pauseTransition > 0.001f)
+            {
+                DrawPauseMenu(game.IsPaused);
+                if (game.IsPaused || pauseTransition > 0.01f) return;
+            }
+
             if (Event.current.type != EventType.Repaint || paintGun == null || game.state != GameState.Playing)
                 return;
 
@@ -135,6 +165,77 @@ namespace PaintRush
             {
                 GUI.matrix = previousMatrix;
             }
+        }
+
+        private void DrawPauseMenu(bool interactive)
+        {
+            label ??= new GUIStyle(GUI.skin.label) { clipping = TextClipping.Clip };
+            Rect safe = Screen.safeArea;
+            bool repaint = Event.current.type == EventType.Repaint;
+            float transition = Mathf.SmoothStep(0f, 1f, pauseTransition);
+            if (repaint)
+                Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.015f, 0.025f, 0.04f, 0.80f * transition));
+
+            float scale = Mathf.Clamp(Mathf.Min(safe.width / 600f, safe.height / 500f), 0.52f, 1f)
+                * Mathf.Lerp(0.96f, 1f, transition);
+            Vector2 center = new Vector2(safe.center.x, Screen.height - safe.center.y);
+            center.y += Mathf.Lerp(18f, 0f, transition);
+            Matrix4x4 previousMatrix = GUI.matrix;
+            try
+            {
+                GUI.matrix = Matrix4x4.TRS(center, Quaternion.identity, new Vector3(scale, scale, 1f));
+
+                if (repaint)
+                {
+                    Fill(new Rect(-274, -228, 548, 456), new Color(PauseBlue.r, PauseBlue.g, PauseBlue.b, transition * 0.20f));
+                    Fill(new Rect(-270, -225, 540, 450), PauseBorder);
+                    Fill(new Rect(-268, -223, 536, 446), PausePanel);
+                    Fill(new Rect(-268, -223, 536, 3), PauseBlue);
+                    Fill(new Rect(-240, -194, 55, 4), PauseRed);
+                    Fill(new Rect(-181, -194, 55, 4), PauseBlue);
+                    Fill(new Rect(-122, -194, 55, 4), PauseYellow);
+                    Fill(new Rect(242, -194, 4, 54), PauseAccent);
+                    Fill(new Rect(242, -134, 4, 54), PauseRed);
+                    Fill(new Rect(-240, 179, 480, 1), new Color(PauseBorder.r, PauseBorder.g, PauseBorder.b, 0.7f));
+                    Text(new Rect(-240, -172, 480, 55), "PAUSED", 36, Ink, TextAnchor.MiddleCenter);
+                    Text(new Rect(-240, -119, 480, 25), "FACTORY OPERATIONS ON HOLD", 11, Muted, TextAnchor.MiddleCenter);
+                    Text(new Rect(-240, 190, 480, 20), "PAINTRUSH  /  SYSTEM STATUS: STABLE", 9, Muted, TextAnchor.MiddleCenter);
+                }
+
+                if (PauseButton(new Rect(-190, -72, 380, 54), "RESUME", "RETURN TO THE FACTORY", PauseBlue, 0, interactive))
+                    game.Resume();
+                if (PauseButton(new Rect(-190, -4, 380, 54), "RESTART", "RELOAD THIS SCENE", PauseYellow, 1, interactive))
+                    game.RestartCurrentScene();
+                if (PauseButton(new Rect(-190, 64, 380, 54), "MAIN MENU", "RETURN TO THE MAIN MENU", PauseRed, 2, interactive))
+                    game.GoToMainMenu();
+
+                if (repaint)
+                    Text(new Rect(-240, 139, 480, 24), "ESC  /  RESUME", 10, Muted, TextAnchor.MiddleCenter);
+            }
+            finally
+            {
+                GUI.matrix = previousMatrix;
+            }
+        }
+
+        private bool PauseButton(Rect rect, string title, string subtitle, Color accent, int index, bool interactive)
+        {
+            bool hovered = rect.Contains(Event.current.mousePosition);
+            pauseButtonHovered[index] = hovered && interactive;
+            float hover = pauseButtonHover[index];
+            if (Event.current.type == EventType.Repaint)
+            {
+                Fill(rect, Color.Lerp(PauseBorder, accent, hover));
+                Fill(new Rect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2),
+                    Color.Lerp(new Color(0.055f, 0.085f, 0.12f, 1f), new Color(0.095f, 0.15f, 0.20f, 1f), hover));
+                Fill(new Rect(rect.x + 13, rect.y + 10, 3, rect.height - 20), accent);
+                Fill(new Rect(rect.x + rect.width - 23, rect.y + 22, 7, 7),
+                    new Color(accent.r, accent.g, accent.b, 0.55f + hover * 0.45f));
+                Text(new Rect(rect.x + 29, rect.y + 3, rect.width - 50, 25), title, 15, Ink);
+                Text(new Rect(rect.x + 29, rect.y + 28, rect.width - 50, 17), subtitle, 9, Muted);
+            }
+            bool clicked = GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            return interactive && clicked;
         }
 
         private void DrawObjective(float left, float right, float top, (string title, string hint) objective)

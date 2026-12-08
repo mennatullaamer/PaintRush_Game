@@ -16,7 +16,9 @@ public class EnemyHit : MonoBehaviour
 
     void Update()
     {
-        if (GameManager.Instance == null || GameManager.Instance.CinematicActive || (mover != null && mover.IsFrozen)) return;
+        if (GameManager.Instance == null || GameManager.Instance.state != GameState.Playing
+            || GameManager.Instance.IsPaused || GameManager.Instance.CinematicActive
+            || (mover != null && mover.IsFrozen)) return;
 
         int count = Physics.OverlapSphereNonAlloc(transform.position, hitRadius, playerHits, playerMask);
         for (int i = 0; i < count; i++)
