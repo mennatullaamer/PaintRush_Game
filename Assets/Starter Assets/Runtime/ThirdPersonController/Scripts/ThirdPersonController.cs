@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -84,6 +84,8 @@ namespace StarterAssets
         private float _animationBlend;
         private float _targetRotation = 0.0f;
         private float _rotationVelocity;
+        public bool FaceAim { get; set; }
+        public bool MovementLocked { get; set; }
         private float _verticalVelocity;
         private float _terminalVelocity = -53.0f;
 
@@ -159,6 +161,11 @@ namespace StarterAssets
         {
             _hasAnimator = TryGetComponent(out _animator);
 
+            if (MovementLocked)
+            {
+                if (_hasAnimator) _animator.SetFloat(_animIDSpeed, 0f);
+                return;
+            }
             JumpAndGravity();
             GroundedCheck();
             Move();
@@ -166,7 +173,7 @@ namespace StarterAssets
 
         private void LateUpdate()
         {
-            CameraRotation();
+            if (!MovementLocked) CameraRotation();
         }
 
         private void AssignAnimationIDs()
@@ -260,13 +267,15 @@ namespace StarterAssets
             {
                 _targetRotation = Mathf.Atan2(inputDirection.x, inputDirection.z) * Mathf.Rad2Deg +
                                   _mainCamera.transform.eulerAngles.y;
-                float rotation = Mathf.SmoothDampAngle(transform.eulerAngles.y, _targetRotation, ref _rotationVelocity,
-                    RotationSmoothTime);
-
-                // rotate to face input direction relative to camera position
-                transform.rotation = Quaternion.Euler(0.0f, rotation, 0.0f);
             }
 
+            if (FaceAim || _input.move != Vector2.zero)
+            {
+                float desiredYaw = FaceAim ? _cinemachineTargetYaw : _targetRotation;
+                float rotation = Mathf.SmoothDampAngle(transform.eulerAngles.y, desiredYaw,
+                    ref _rotationVelocity, FaceAim ? Mathf.Min(.095f, RotationSmoothTime) : RotationSmoothTime);
+                transform.rotation = Quaternion.Euler(0f, rotation, 0f);
+            }
 
             Vector3 targetDirection = Quaternion.Euler(0.0f, _targetRotation, 0.0f) * Vector3.forward;
 

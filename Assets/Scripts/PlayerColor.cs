@@ -13,6 +13,9 @@ public class PlayerColor : MonoBehaviour
 
     void OnGUI()
     {
+        if (GameManager.Instance != null && GameManager.Instance.TryGetComponent<PaintRush.GameplayHud>(out var hud) && hud.isActiveAndEnabled)
+            return;
+
         GUI.Label(new Rect(20, 20, 300, 30), "Color: " + currentColor);
     }
 }

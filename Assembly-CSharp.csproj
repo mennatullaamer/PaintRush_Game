@@ -53,23 +53,58 @@
     <Analyzer Include="C:\Users\Hp\PaintRush\Library\PackageCache\com.unity.dt.app-ui@8606a9847e5b\Runtime\MVVM\SourceGenerators\netstandard2.0\MVVMSourceGenerators.dll" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Assets\PaintRush\Scripts\PaintableTarget.cs" />
+    <Compile Include="Assets\Scripts\EnemyFootsteps.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\ZoneAFactoryPower.cs" />
     <Compile Include="Assets\Scripts\PlayerColor.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\FactoryColorManager.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\WarehouseSignage.cs" />
     <Compile Include="Assets\Scripts\ExitDoor.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\VictoryPresentation.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\StorageFreezeGate.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\FactoryDistrictRestoration.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\TargetIndicator.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\GameplayHud.cs" />
     <Compile Include="Assets\Scripts\BouncePad.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\ShoulderAimCamera.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\IPaintable.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\PaintTankDisplay.cs" />
     <Compile Include="Assets\Scripts\GameManager.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\Colorable.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\PaintGun.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\ZoneAStageRestoration.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\FactoryObjectives.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\EnergyCell.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\RoboPaintLights.cs" />
     <Compile Include="Assets\Scripts\ColorAbility.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\ReceivingPaintSwitch.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\CameraController.cs" />
     <Compile Include="Assets\Scripts\EnemyHit.cs" />
     <Compile Include="Assets\Scripts\WinZone.cs" />
     <Compile Include="Assets\Scripts\PatrolMover.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\PaintShotEffectsPool.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\ZoneAJumpRetry.cs" />
     <Compile Include="Assets\Scripts\ColorBarrel.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\Readme.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\MechanicalRotator.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\FactoryReactorVisuals.cs" />
     <Compile Include="Assets\TutorialInfo\Scripts\PlayerController.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\FactoryCoreConsole.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\ZoneAObjectives.cs" />
+    <Compile Include="Assets\PaintRush\Scripts\ZoneARestorationPaintTarget.cs" />
     <Compile Include="Assets\Scripts\ColorCore.cs" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="Assets\PaintRush\Shaders\PaintRushColorableInput.hlsl" />
     <None Include="Assets\Starter Assets\Sample\Environment\Shaders\Built-in_RP\Triplanar.shader" />
+    <None Include="Assets\PaintRush\Art\PaintSprayer\SprayerSignal.shader" />
+    <None Include="Assets\PaintRush\Shaders\PaintRushColorableForwardPass.hlsl" />
+    <None Include="Assets\PaintRush\Shaders\Robo01SignalInlay.shader" />
+    <None Include="Assets\PaintRush\Shaders\PaintRushColorableLit.shader" />
+    <None Include="Assets\PaintRush\Shaders\PaintRushFactoryRegionLit.shader" />
     <None Include="Assets\Starter Assets\Sample\Environment\Shaders\Built-in_RP\ArmatureShader.shader" />
+    <None Include="Assets\PaintRush\Shaders\WarehouseSignText.shader" />
+    <None Include="Assets\PaintRush\Shaders\PaintRushFactoryRegion.hlsl" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="UnityEngine">

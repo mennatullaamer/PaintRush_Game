@@ -6,11 +6,14 @@ public class ExitDoor : MonoBehaviour
     public float openSpeed = 3f;
 
     private bool opened = false;
-    private Vector3 openPos;
+    private Vector3 openPos, closedPos;
+    private float progress;
+    public bool IsFullyOpen => opened && progress >= 1f;
 
     void Start()
     {
-        openPos = transform.position + Vector3.up * openHeight;
+        closedPos = transform.position;
+        openPos = closedPos + Vector3.up * openHeight;
     }
 
     public void Open()
@@ -22,7 +25,8 @@ public class ExitDoor : MonoBehaviour
     {
         if (opened)
         {
-            transform.position = Vector3.MoveTowards(transform.position, openPos, openSpeed * Time.deltaTime);
+            progress = Mathf.MoveTowards(progress, 1f, openSpeed * Time.deltaTime / Mathf.Max(.01f, openHeight));
+            transform.position = Vector3.Lerp(closedPos, openPos, Mathf.SmoothStep(0f, 1f, progress));
         }
     }
 }

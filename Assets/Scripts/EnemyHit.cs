@@ -4,19 +4,24 @@ public class EnemyHit : MonoBehaviour
 {
     public float hitRadius = 1.3f;
     private PatrolMover mover;
+    private readonly Collider[] playerHits = new Collider[4];
+    private int playerMask;
 
     void Awake()
     {
         mover = GetComponent<PatrolMover>();
+        var player = GameObject.FindWithTag("Player");
+        playerMask = player == null ? Physics.AllLayers : 1 << player.layer;
     }
 
     void Update()
     {
-        if (mover != null && mover.IsFrozen) return;
+        if (GameManager.Instance == null || GameManager.Instance.CinematicActive || (mover != null && mover.IsFrozen)) return;
 
-        foreach (Collider hit in Physics.OverlapSphere(transform.position, hitRadius))
+        int count = Physics.OverlapSphereNonAlloc(transform.position, hitRadius, playerHits, playerMask);
+        for (int i = 0; i < count; i++)
         {
-            if (hit.CompareTag("Player"))
+            if (playerHits[i].CompareTag("Player"))
             {
                 GameManager.Instance.Lose("Caught by the enemy!");
                 return;

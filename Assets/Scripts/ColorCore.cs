@@ -2,6 +2,9 @@ using UnityEngine;
 
 public class ColorCore : MonoBehaviour
 {
+    [SerializeField] private bool opensExitOnCollection = true;
+    private bool collected;
+
     void Update()
     {
         transform.Rotate(0f, 90f * Time.deltaTime, 0f);
@@ -9,9 +12,12 @@ public class ColorCore : MonoBehaviour
 
     void OnTriggerEnter(Collider other)
     {
-        if (!other.CompareTag("Player")) return;
+        if (collected || !other.CompareTag("Player")) return;
 
-        ExitDoor door = FindFirstObjectByType<ExitDoor>();
+        collected = true;
+        if (GameManager.Instance != null) GameManager.Instance.CollectEnergyCell();
+
+        ExitDoor door = opensExitOnCollection ? FindFirstObjectByType<ExitDoor>() : null;
         if (door != null) door.Open();
         Destroy(gameObject);
     }

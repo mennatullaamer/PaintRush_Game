@@ -5,8 +5,10 @@ public class BouncePad : MonoBehaviour
 {
     public float launchSpeed = 12.5f;
     public float detectHeight = 1.5f;
+    public bool showInactivePad = true;
 
     private bool active = false;
+    private bool permanent = false;
     private float timer = 0f;
     private bool wasInside = false;
     private Renderer rend;
@@ -14,26 +16,36 @@ public class BouncePad : MonoBehaviour
     void Awake()
     {
         rend = GetComponent<Renderer>();
-        rend.enabled = false;
+        if (rend != null) rend.enabled = showInactivePad;
     }
 
     public void Activate(float seconds)
     {
         active = true;
         timer = seconds;
-        rend.enabled = true;
+        if (rend != null) rend.enabled = true;
+    }
+
+    public void ActivatePermanent()
+    {
+        active = true;
+        permanent = true;
+        if (rend != null) rend.enabled = true;
     }
 
     void Update()
     {
         if (!active) return;
 
-        timer -= Time.deltaTime;
-        if (timer <= 0f)
+        if (!permanent)
         {
-            active = false;
-            rend.enabled = false;
-            return;
+            timer -= Time.deltaTime;
+            if (timer <= 0f)
+            {
+                active = false;
+                if (rend != null) rend.enabled = showInactivePad;
+                return;
+            }
         }
 
         Vector3 center = transform.position + Vector3.up * (detectHeight / 2f);
