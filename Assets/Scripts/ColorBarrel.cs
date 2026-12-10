@@ -1,3 +1,4 @@
+
 using System.Collections;
 using PaintRush;
 using UnityEngine;
@@ -10,107 +11,196 @@ public class ColorBarrel : MonoBehaviour
     public float respawnSeconds = 5f;
     public float interactRange = 2.4f;
 
+    [Header("Refill Station Settings")]
+    public bool permanentRefillStation = false;
+
     [Header("Audio (optional)")]
     public AudioSource audioSource;
     public AudioClip refillClip;
 
     private Renderer[] renderers;
     private Collider col;
+
     public bool IsAvailable => available;
 
     private bool available = true;
-    private PaintGun nearbyGun;
+
+    private bool CanInteract()
+    {
+        return available &&
+               Time.timeScale > 0f &&
+               (GameManager.Instance == null ||
+                !GameManager.Instance.GameplayInputBlocked);
+    }
 
     void Awake()
     {
         renderers = GetComponentsInChildren<Renderer>(true);
         col = GetComponent<Collider>();
-        if (audioSource == null) audioSource = GetComponent<AudioSource>();
+
+        if (audioSource == null)
+            audioSource = GetComponent<AudioSource>();
     }
 
     void Update()
     {
-        if (!available) return;
-        if (Keyboard.current == null || !Keyboard.current.eKey.wasPressedThisFrame) return;
+        if (!permanentRefillStation || !CanInteract())
+            return;
 
-        PaintGun gun = nearbyGun;
-        if (gun == null)
+        if (Keyboard.current == null ||
+            !Keyboard.current.eKey.wasPressedThisFrame)
+            return;
+
+        GameObject player =
+            GameObject.FindGameObjectWithTag("Player");
+
+        if (player == null)
+            return;
+
+        PaintGun gun = player.GetComponent<PaintGun>();
+
+        if (!TryGetInteractionDistance(gun, out float distance))
+            return;
+
+        foreach (ColorBarrel barrel in FindObjectsByType<ColorBarrel>(
+                     FindObjectsSortMode.None))
         {
-            GameObject player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null)
-                gun = player.GetComponent<PaintGun>();
+            if (barrel == this)
+                continue;
+
+            if (barrel.TryGetInteractionDistance(
+                    gun, out float otherDistance))
+            {
+                if (otherDistance < distance ||
+                    (otherDistance == distance &&
+                     barrel.GetInstanceID() < GetInstanceID()))
+                    return;
+            }
         }
 
-        if (TryGetInteractionDistance(gun, out _))
-            Refill(gun, gun.GetComponent<PlayerColor>());
+        Refill(gun, gun.GetComponent<PlayerColor>());
     }
 
-    public bool TryGetInteractionDistance(PaintGun gun, out float distance)
+    public bool TryGetInteractionDistance(
+        PaintGun gun, out float distance)
     {
         distance = float.PositiveInfinity;
-        if (!isActiveAndEnabled || !available || gun == null)
+
+        if (!isActiveAndEnabled ||
+            !available ||
+            !permanentRefillStation ||
+            gun == null)
             return false;
 
-        distance = Vector3.Distance(gun.transform.position, transform.position);
-        return nearbyGun == gun || distance <= interactRange;
+        Vector3 interactionPoint = col != null
+            ? col.bounds.center
+            : transform.position;
+
+        distance = Vector3.Distance(
+            gun.transform.position,
+            interactionPoint);
+
+        return distance <= interactRange;
     }
 
     void OnTriggerEnter(Collider other)
     {
-        if (!available || !other.CompareTag("Player")) return;
-
-        PaintGun gun = other.GetComponent<PaintGun>();
-        PlayerColor playerColor = other.GetComponent<PlayerColor>();
-        nearbyGun = gun;
-
-        if (gun != null || playerColor != null)
-            Refill(gun, playerColor);
-    }
-
-    void OnTriggerExit(Collider other)
-    {
-        if (other.CompareTag("Player"))
-            nearbyGun = null;
-    }
-
-    private void Refill(PaintGun gun, PlayerColor playerColor)
-    {
-        if (!available) return;
-
-        if (gun != null)
-            gun.AddAmmo(color, refillAmount);
-        else if (playerColor != null)
-            playerColor.SetColor(color);
-        else
+        if (permanentRefillStation ||
+            !CanInteract() ||
+            !other.CompareTag("Player"))
             return;
 
+        PaintGun gun = other.GetComponent<PaintGun>();
+        PlayerColor playerColor =
+            other.GetComponent<PlayerColor>();
+
+        Refill(gun, playerColor);
+    }
+
+    private void Refill(
+        PaintGun gun, PlayerColor playerColor)
+    {
+        if (!CanInteract())
+            return;
+
+        if (gun != null)
+        {
+            int currentAmmo = gun.GetAmmo(color);
+
+            int missingAmmo =
+                gun.MaxAmmoPerColor - currentAmmo;
+
+            if (missingAmmo <= 0)
+                return;
+
+            int amount = permanentRefillStation
+                ? missingAmmo
+                : Mathf.Min(refillAmount, missingAmmo);
+
+            gun.AddAmmo(color, amount);
+
+            if (gun.GetAmmo(color) <= currentAmmo)
+                return;
+        }
+        else if (playerColor != null &&
+                 !permanentRefillStation)
+        {
+            playerColor.SetColor(color);
+        }
+        else
+        {
+            return;
+        }
+
+        Vector3 effectPosition = col != null
+            ? col.bounds.center
+            : transform.position;
+
         if (PaintShotEffectsPool.Instance != null)
-            PaintShotEffectsPool.Instance.SpawnPickupBurst(transform.position + Vector3.up * 0.4f, color);
+        {
+            PaintShotEffectsPool.Instance.SpawnPickupBurst(
+                effectPosition + Vector3.up * 0.4f,
+                color);
+        }
 
         if (audioSource != null && refillClip != null)
-            audioSource.PlayOneShot(refillClip);
+        {
+            audioSource.PlayOneShot(
+                refillClip, MenuAudio.Sfx);
+        }
 
-        StartCoroutine(Respawn());
+        if (!permanentRefillStation)
+            StartCoroutine(Respawn());
     }
 
     IEnumerator Respawn()
     {
         available = false;
-        nearbyGun = null;
+
         SetVisualsActive(false);
-        if (col != null) col.enabled = false;
+
+        if (col != null)
+            col.enabled = false;
+
         yield return new WaitForSeconds(respawnSeconds);
+
         SetVisualsActive(true);
-        if (col != null) col.enabled = true;
+
+        if (col != null)
+            col.enabled = true;
+
         available = true;
     }
 
     private void SetVisualsActive(bool active)
     {
-        if (renderers == null) return;
+        if (renderers == null)
+            return;
+
         for (int i = 0; i < renderers.Length; i++)
         {
-            if (renderers[i] != null) renderers[i].enabled = active;
+            if (renderers[i] != null)
+                renderers[i].enabled = active;
         }
     }
 }

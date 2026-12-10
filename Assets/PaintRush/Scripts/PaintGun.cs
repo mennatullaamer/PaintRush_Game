@@ -16,7 +16,7 @@ namespace PaintRush
     {
         [Header("Ammo & Firing")]
         [SerializeField] private int startingAmmoPerColor = 3;
-        [SerializeField] private int maxAmmoPerColor = 9;
+        [SerializeField] private int maxAmmoPerColor = 5;
         [SerializeField] private float fireCooldown = 0.22f;
         [SerializeField] private float maxRange = 80f;
         [SerializeField] private LayerMask aimLayerMask = ~0;
@@ -39,6 +39,7 @@ namespace PaintRush
         [SerializeField] private AudioClip emptyClip;
 
         public PaintColor ActiveColor => colorOrder[activeIndex];
+        public int MaxAmmoPerColor => maxAmmoPerColor;
         public bool IsAiming { get; private set; }
         public bool HasValidTarget { get; private set; }
         public bool CurrentTargetAcceptsActiveColor { get; private set; }
@@ -69,7 +70,7 @@ namespace PaintRush
         {
             mpb = new MaterialPropertyBlock();
             for (int i = 0; i < ammo.Length; i++)
-                ammo[i] = startingAmmoPerColor;
+    ammo[i] = Mathf.Clamp(startingAmmoPerColor, 0, maxAmmoPerColor);
 
             // Ignore Player layer (8) and Ignore Raycast (2) by default.
             int playerLayer = LayerMask.NameToLayer("Player");
@@ -96,22 +97,33 @@ namespace PaintRush
 
         private void Update()
         {
-            if (Time.timeScale <= 0f) return;
-            if (GameManager.Instance != null && GameManager.Instance.state != GameState.Playing) return;
-
+            if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.GameplayInputBlocked))
+            {
+                IsAiming = false;
+                queuedShotUntil = 0f;
+                faceShotUntil = 0f;
+                if (locomotion != null)
+                {
+                    locomotion.FaceAim = false;
+                    locomotion.RearAimMovement = false;
+                }
+                return;
+            }
             if (mainCamera == null) mainCamera = Camera.main;
-
-            if (GameManager.Instance != null && GameManager.Instance.CinematicActive) { IsAiming = false; return; }
             HandleAimInput();
             if (locomotion == null) TryGetComponent(out locomotion);
-            if (locomotion != null) locomotion.FaceAim = FacesAim;
+            if (locomotion != null)
+            {
+                locomotion.FaceAim = FacesAim;
+                locomotion.RearAimMovement = IsAiming;
+            }
             HandleSwitchInput();
         }
 
         // Cinemachine's default LateUpdate applies the camera pose before this runs.
         private void LateUpdate()
         {
-            if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.state != GameState.Playing))
+            if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.GameplayInputBlocked))
                 return;
 
             UpdateAimPreview();
@@ -211,7 +223,8 @@ namespace PaintRush
             if (TryGetCenterScreenHit(out RaycastHit hit, out _))
             {
                 IPaintable paintable = ResolvePaintable(hit.collider);
-                if (paintable != null)
+                Vector3 muzzle = GetMuzzlePosition();
+                if (paintable != null && !TryGetMuzzleBlock(ref muzzle, hit.point, hit.collider, out _))
                 {
                     HasValidTarget = true;
                     if (paintable is PaintableTarget pt)
@@ -231,7 +244,7 @@ namespace PaintRush
 
         public void Fire()
         {
-            if (GameManager.Instance != null && GameManager.Instance.CinematicActive) return;
+            if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.GameplayInputBlocked)) return;
             faceShotUntil = Time.time + .44f;
             if (ammo[activeIndex] <= 0)
             {
@@ -244,13 +257,20 @@ namespace PaintRush
             PaintColor firedColor = ActiveColor;
             OnAmmoChanged?.Invoke(firedColor, ammo[activeIndex]);
 
-            Vector3 muzzlePos = muzzlePoint != null ? muzzlePoint.position : (transform.position + Vector3.up * 1.3f + transform.forward * 0.45f);
+            Vector3 muzzlePos = GetMuzzlePosition();
             bool didHit = TryGetCenterScreenHit(out RaycastHit hit, out Ray ray);
             Vector3 targetPoint = didHit ? hit.point : (ray.origin + ray.direction * maxRange);
             Vector3 targetNormal = didHit ? hit.normal : -ray.direction;
 
             bool accepted = true;
-            if (didHit)
+            if (TryGetMuzzleBlock(ref muzzlePos, targetPoint, didHit ? hit.collider : null, out RaycastHit obstruction))
+            {
+                targetPoint = obstruction.point;
+                targetNormal = obstruction.normal;
+                accepted = false;
+                PlayClip(deniedClip);
+            }
+            else if (didHit)
             {
                 IPaintable paintable = ResolvePaintable(hit.collider);
                 if (paintable != null)
@@ -276,6 +296,25 @@ namespace PaintRush
 
             if (PaintShotEffectsPool.Instance != null)
                 PaintShotEffectsPool.Instance.SpawnShot(muzzlePos, targetPoint, targetNormal, firedColor, accepted);
+        }
+
+        private Vector3 GetMuzzlePosition() => muzzlePoint != null
+            ? muzzlePoint.position : transform.position + Vector3.up * 1.3f + transform.forward * .45f;
+
+        private bool TryGetMuzzleBlock(ref Vector3 muzzle, Vector3 target, Collider intendedCollider, out RaycastHit hit)
+        {
+            // Guard both the muzzle protruding through cover and the visible paint trajectory.
+            Vector3 body = new Vector3(transform.position.x, muzzle.y, transform.position.z);
+            Vector3 reach = muzzle - body;
+            if (Physics.Raycast(body, reach.normalized, out hit, reach.magnitude, aimLayerMask, QueryTriggerInteraction.Ignore))
+            {
+                muzzle = hit.point + hit.normal * .015f;
+                return true;
+            }
+
+            Vector3 shot = target - muzzle;
+            return Physics.Raycast(muzzle, shot.normalized, out hit, Mathf.Max(0f, shot.magnitude - .015f),
+                aimLayerMask, QueryTriggerInteraction.Ignore) && hit.collider != intendedCollider;
         }
 
         public static IPaintable ResolvePaintable(Collider collider)
@@ -445,7 +484,7 @@ namespace PaintRush
         private void PlayClip(AudioClip clip)
         {
             if (audioSource != null && clip != null)
-                audioSource.PlayOneShot(clip);
+                audioSource.PlayOneShot(clip, MenuAudio.Sfx);
         }
 
         private static int ColorToIndex(PaintColor c)

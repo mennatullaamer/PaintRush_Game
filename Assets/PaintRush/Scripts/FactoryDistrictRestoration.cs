@@ -227,7 +227,7 @@ namespace PaintRush
 
         private void Update()
         {
-            if (regions[0] == null)
+            if (regions[0] == null || Time.timeScale <= 0f)
                 return;
 
             if (GameManager.Instance != null && GameManager.Instance.state == GameState.Lost)

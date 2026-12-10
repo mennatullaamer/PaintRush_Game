@@ -41,6 +41,8 @@ namespace PaintRush
 
         private void Update()
         {
+            if (Time.timeScale <= 0f) return;
+
             int energy = game.EnergyCellCount;
             if (energy != displayedEnergy)
             {
@@ -87,7 +89,7 @@ namespace PaintRush
             restoration.StartFinalPower(transform.position + Vector3.up * .65f);
             PaintShotEffectsPool.Instance?.SpawnPickupBurst(transform.position + Vector3.up * 1.15f, PaintColor.Yellow);
 
-            Feedback?.Invoke("Factory Core starting");
+            Feedback?.Invoke("Starting the Factory Core");
         }
 
         private void LateUpdate()
@@ -119,7 +121,7 @@ namespace PaintRush
             if (locomotion != null) locomotion.MovementLocked = false;
             starting = false;
             online = true;
-            Feedback?.Invoke("Core online. Walk through the exit.");
+            Feedback?.Invoke("The Factory Core is online. Walk through the exit.");
         }
 
         private float returnProgress;

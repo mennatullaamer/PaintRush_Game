@@ -27,14 +27,14 @@ namespace PaintRush
             get
             {
                 float z = player.position.z;
-                if (console.IsStarting) return ("Factory Core starting", "Restoring power to the factory");
+                if (console.IsStarting) return ("Starting the Factory Core", "Restoring power to the factory");
                 if (console.IsOnline) return ("Walk through the open exit", "Follow the arrows into the exit chamber");
-                if (console.IsNear && GameManager.Instance.EnergyCellCount < FactoryCoreConsole.RequiredEnergy) return ("Factory Core needs all 5 Energy Cells", "Return once all five are collected");
+                if (console.IsNear && GameManager.Instance.EnergyCellCount < FactoryCoreConsole.RequiredEnergy) return ("The Factory Core needs all five Energy Cells", "Return after collecting all five");
 
                 if (z < -.25f)
                 {
                     if (!conveyorCooler.IsCompleted)
-                        return Paint("Cool the Zone B conveyor", PaintColor.Blue, "Cooler and refill on the right");
+                        return Paint("Cool the Zone B conveyor", PaintColor.Blue, "The cooler and refill tank are on the right");
                     return conveyorPatrol.IsFrozen
                         ? ("Cross the conveyor hall", "Move past the frozen patrol on the right")
                         : Paint("Freeze the conveyor patrol", PaintColor.Blue, "Cross the right aisle while frozen");
@@ -66,7 +66,7 @@ namespace PaintRush
                 if (GameManager.Instance.EnergyCellCount < FactoryCoreConsole.RequiredEnergy)
                 {
                     if (zoneA.CollectedCells < zoneA.TotalCells)
-                        return ("Recover the missing Zone A cells", "Back through the conveyor hall");
+                        return ("Collect the remaining Zone A Energy Cells", "Back through the conveyor hall");
                     if (!bouncePad.IsCompleted) return Paint("Power the west bounce pad", PaintColor.Yellow, "Yellow refill back on the left");
                     if (!lowerPlatform.IsCompleted) return Paint("Reveal the lower west platform", PaintColor.Yellow, "Aim at the yellow platform outline");
                     if (!upperPlatform.IsCompleted)
@@ -92,7 +92,7 @@ namespace PaintRush
         {
             return paintGun.GetAmmo(color) == 0
                 ? ($"Refill {color} paint", RefillHint(color))
-                : (objective, $"Q  {color}    /    LMB  Shoot    /    {location}");
+                : (objective, $"Q  Select {color} paint    /    LMB  Shoot    /    {location}");
         }
         private string RefillHint(PaintColor color)
         {

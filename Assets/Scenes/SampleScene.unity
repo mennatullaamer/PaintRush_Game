@@ -33330,6 +33330,10 @@ PrefabInstance:
       propertyPath: m_Mesh
       value: 
       objectReference: {fileID: 0}
+    - target: {fileID: 1317665528476372494, guid: 3b134e6fca69d174388e29f20b4699ef, type: 3}
+      propertyPath: permanentRefillStation
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 3291877330532560232, guid: 3b134e6fca69d174388e29f20b4699ef, type: 3}
       propertyPath: m_Name
       value: Yellow paint refill
@@ -56891,9 +56895,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PaintRush.ShoulderAimCamera
   paintGun: {fileID: 893746896}
   playerCapsule: {fileID: 893746903}
-  aimDistance: 2.7
-  aimFieldOfView: 33
-  blendTime: 0.18
+  aimDistance: 2.45
+  aimShoulderOffset: {x: 0.57, y: 0.2, z: 0}
+  aimFieldOfView: 51
+  blendTime: 0.16
+  minimumVisibleDistance: 0.38
 --- !u!114 &577060277 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 902163645516000884, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
@@ -74794,6 +74800,7 @@ MonoBehaviour:
   refillAmount: 2
   respawnSeconds: 5
   interactRange: 2.4
+  permanentRefillStation: 0
   audioSource: {fileID: 0}
   refillClip: {fileID: 0}
 --- !u!1 &797705748
@@ -80539,6 +80546,7 @@ GameObject:
   - component: {fileID: 854138994}
   - component: {fileID: 854138996}
   - component: {fileID: 854138995}
+  - component: {fileID: 854138997}
   m_Layer: 0
   m_Name: Formed pressure vessel
   m_TagString: Untagged
@@ -80618,6 +80626,29 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 854138993}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!136 &854138997
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 854138993}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.56572723
+  m_Height: 3.560712
+  m_Direction: 1
+  m_Center: {x: -0.035133913, y: -0.04791435, z: -0.030593164}
 --- !u!1 &855564029 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6910162681754543444, guid: 56149c7cc1b422d40ae8a9c7b324120b, type: 3}
@@ -83472,7 +83503,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PaintRush.PaintGun
   startingAmmoPerColor: 3
-  maxAmmoPerColor: 9
+  maxAmmoPerColor: 5
   fireCooldown: 0.22
   maxRange: 80
   aimLayerMask:
@@ -83542,6 +83573,48 @@ MonoBehaviour:
   - {fileID: 1063896042}
   - {fileID: 1946365678}
   eyes: {fileID: 1104576944}
+--- !u!114 &893746914
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 893746877}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2a3dbd1d0428420494a8babeeb9e8501, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PaintRush.RobotHeadLook
+  head: {fileID: 0}
+  neck: {fileID: 893746916}
+  lookUpLimit: 35
+  lookDownLimit: 29
+  yawLimit: 16
+  trackingSmoothTime: 0.11
+  neckShare: 0.28
+--- !u!4 &893746916 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1280561501388621616, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+  m_PrefabInstance: {fileID: 1389914059}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &893746922
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 893746877}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4dca474c57b9bc549b0875fc4434cb4f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RoboHeadLook
+  head: {fileID: 138052614}
+  cameraTarget: {fileID: 1076168648}
+  maxLookUp: 35
+  maxLookDown: 25
+  maxLookSide: 45
+  smoothSpeed: 8
 --- !u!1 &893794132
 GameObject:
   m_ObjectHideFlags: 0
@@ -86282,6 +86355,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 15633214}
     m_Modifications:
+    - target: {fileID: 51494440487632262, guid: 37d93560bef5c2b4db8ef1f8379e0f36, type: 3}
+      propertyPath: permanentRefillStation
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 275540314961729780, guid: 37d93560bef5c2b4db8ef1f8379e0f36, type: 3}
       propertyPath: m_Mesh
       value: 
@@ -90615,6 +90692,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 0}
     m_Modifications:
     - target: {fileID: 902163645516000884, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
+      propertyPath: Lens.FieldOfView
+      value: 61
+      objectReference: {fileID: 0}
+    - target: {fileID: 902163645516000884, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: Priority.Enabled
       value: 1
       objectReference: {fileID: 0}
@@ -90625,6 +90706,10 @@ PrefabInstance:
     - target: {fileID: 902163645516000884, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: m_LegacyPriority
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 902163645516000884, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
+      propertyPath: Lens.NearClipPlane
+      value: 0.12
       objectReference: {fileID: 0}
     - target: {fileID: 902163645516000884, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: m_StreamingVersion
@@ -90640,15 +90725,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2070925441746177912, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 1.3439796
+      value: 0.7012
       objectReference: {fileID: 0}
     - target: {fileID: 2070925441746177912, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.495
+      value: 2.79
       objectReference: {fileID: 0}
     - target: {fileID: 2070925441746177912, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -40.356525
+      value: -39.7648
       objectReference: {fileID: 0}
     - target: {fileID: 2070925441746177912, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: m_LocalRotation.w
@@ -90680,41 +90765,54 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: Damping.x
-      value: 0.14
+      value: 0.075
+      objectReference: {fileID: 0}
+    - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
+      propertyPath: Damping.y
+      value: 0.15
+      objectReference: {fileID: 0}
+    - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
+      propertyPath: Damping.z
+      value: 0.095
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: CameraSide
-      value: 0.68
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: CameraDistance
-      value: 4.4
+      value: 3.55
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: ShoulderOffset.x
-      value: 0.95
+      value: 0.14
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: ShoulderOffset.y
-      value: 0.12
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
+      propertyPath: VerticalArmLength
+      value: 0.11
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: AvoidObstacles.CameraRadius
-      value: 0.28
+      value: 0.27
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: AvoidObstacles.DampingFromCollision
-      value: 0.55
+      value: 0.35
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: AvoidObstacles.DampingIntoCollision
-      value: 0.065
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7749868402899333086, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
       propertyPath: AvoidObstacles.CollisionFilter.m_Bits
       value: 513
       objectReference: {fileID: 0}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 5072901120281847047, guid: a1a802ecaf6775746bb2a929fb554ad8, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
@@ -98605,6 +98703,7 @@ GameObject:
   - component: {fileID: 1079115508}
   - component: {fileID: 1079115510}
   - component: {fileID: 1079115509}
+  - component: {fileID: 1079115511}
   m_Layer: 0
   m_Name: Formed pressure vessel
   m_TagString: Untagged
@@ -98684,6 +98783,29 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1079115507}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!136 &1079115511
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1079115507}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.58155185
+  m_Height: 3.3823535
+  m_Direction: 1
+  m_Center: {x: 0.0804096, y: -0.007239764, z: -0.0011418167}
 --- !u!1 &1079602517
 GameObject:
   m_ObjectHideFlags: 0
@@ -111316,6 +111438,7 @@ MonoBehaviour:
   refillAmount: 2
   respawnSeconds: 4
   interactRange: 2.4
+  permanentRefillStation: 0
   audioSource: {fileID: 0}
   refillClip: {fileID: 0}
 --- !u!136 &1210144075
@@ -120151,6 +120274,7 @@ MonoBehaviour:
   refillAmount: 2
   respawnSeconds: 5
   interactRange: 2.4
+  permanentRefillStation: 0
   audioSource: {fileID: 0}
   refillClip: {fileID: 0}
 --- !u!1 &1301723953
@@ -128923,9 +129047,57 @@ PrefabInstance:
       propertyPath: m_Name
       value: PlayerArmature
       objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: TopClamp
+      value: 57
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: BottomClamp
+      value: -42
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: StartingPitch
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: UseRearCamera
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: PitchSmoothTime
+      value: 0.1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: RearTurnSmoothTime
+      value: 0.085
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: StickLookMultiplier
+      value: 0.55
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: VerticalMouseSensitivity
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: HorizontalMouseSensitivity
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: NaturalVerticalSensitivity
+      value: 1.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 4416926081852918490, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: NaturalHorizontalSensitivity
+      value: 1.3
+      objectReference: {fileID: 0}
     - target: {fileID: 5597113867290821413, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
       propertyPath: m_Enabled
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8338988566280778637, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.48
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -129009,6 +129181,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4416926081852918481, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
       insertIndex: -1
       addedObject: {fileID: 893746911}
+    - targetCorrespondingSourceObject: {fileID: 4416926081852918481, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 893746914}
+    - targetCorrespondingSourceObject: {fileID: 4416926081852918481, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 893746922}
   m_SourcePrefab: {fileID: 100100000, guid: 64dce48905ffd9b4293e595fa6941544, type: 3}
 --- !u!1 &1390035112
 GameObject:
@@ -134350,6 +134528,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: 454e6d8409af31b4e954e929df89e31b, type: 2}
+    - target: {fileID: 697025933430922518, guid: fdc651de7eee7dd47bd7b7f7d933dec0, type: 3}
+      propertyPath: permanentRefillStation
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 800157535868102496, guid: fdc651de7eee7dd47bd7b7f7d933dec0, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
@@ -146286,12 +146468,16 @@ PrefabInstance:
       value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8944336655422409496, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
+      propertyPath: field of view
+      value: 61
+      objectReference: {fileID: 0}
+    - target: {fileID: 8944336655422409496, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
       propertyPath: far clip plane
       value: 500
       objectReference: {fileID: 0}
     - target: {fileID: 8944336655422409496, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
       propertyPath: near clip plane
-      value: 0.2
+      value: 0.12
       objectReference: {fileID: 0}
     - target: {fileID: 8944336655422409496, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
       propertyPath: orthographic size
@@ -146303,15 +146489,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8944336655422409503, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 1.3439796
+      value: 0.7012
       objectReference: {fileID: 0}
     - target: {fileID: 8944336655422409503, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 2.495
+      value: 2.79
       objectReference: {fileID: 0}
     - target: {fileID: 8944336655422409503, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -40.356525
+      value: -39.7648
       objectReference: {fileID: 0}
     - target: {fileID: 8944336655422409503, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
       propertyPath: m_LocalRotation.w
@@ -146340,6 +146526,10 @@ PrefabInstance:
     - target: {fileID: 8944336655422409503, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9078993845375825671, guid: f6d148d888ffbf54b9afe9936dfaec1f, type: 3}
+      propertyPath: UpdateMethod
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -150601,6 +150791,7 @@ MonoBehaviour:
   refillAmount: 2
   respawnSeconds: 5
   interactRange: 2.4
+  permanentRefillStation: 0
   audioSource: {fileID: 0}
   refillClip: {fileID: 0}
 --- !u!1 &1629710207
@@ -197712,6 +197903,7 @@ GameObject:
   - component: {fileID: 2141853200}
   - component: {fileID: 2141853202}
   - component: {fileID: 2141853201}
+  - component: {fileID: 2141853203}
   m_Layer: 0
   m_Name: Formed pressure vessel
   m_TagString: Untagged
@@ -197791,6 +197983,29 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2141853199}
   m_Mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!136 &2141853203
+CapsuleCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2141853199}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Radius: 0.5459337
+  m_Height: 3.5484726
+  m_Direction: 1
+  m_Center: {x: -0.026199222, y: -0.09754266, z: 0.019734407}
 --- !u!1 &2141956460
 GameObject:
   m_ObjectHideFlags: 0

@@ -21,6 +21,7 @@ public class ColorAbility : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.GameplayInputBlocked)) return;
         if (Keyboard.current == null) return;
         if (Keyboard.current.eKey.wasPressedThisFrame) UseColor();
     }

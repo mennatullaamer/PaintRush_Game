@@ -36,16 +36,16 @@ namespace PaintRush
                     return ("Collect the first Energy Cell", "Space  Jump onto the loading deck");
                 if (cells[1] != null)
                     return redBarrier != null
-                        ? ("Shoot the barrier with red paint", "Q  Cycle paint    /    LMB  Shoot")
+                        ? ("Shoot the barrier with red paint", "Q  Switch paint colors    /    LMB  Shoot")
                         : ("Collect the Inspection Energy Cell", "");
                 if (cells[2] != null)
                     return blueShuttle.IsFrozen
                         ? ("Cross before the shuttle thaws", "Space  Jump between platforms")
-                        : ("Freeze the shuttle with blue paint", "Q  Cycle paint    /    LMB  Shoot");
+                        : ("Freeze the shuttle with blue paint", "Q  Switch paint colors    /    LMB  Shoot");
                 if (cells[3] != null)
                     return yellowBridge.enabled
-                        ? ("Cross and collect the last cell", "Space  Jump across the bridge")
-                        : ("Activate the bridge with yellow paint", "Q  Cycle paint    /    LMB  Shoot");
+                        ? ("Cross and collect the last Zone A Energy Cell", "Space  Jump across the bridge")
+                        : ("Activate the bridge with yellow paint", "Q  Switch paint colors    /    LMB  Shoot");
 
                 return ("Proceed to Zone B", "");
             }

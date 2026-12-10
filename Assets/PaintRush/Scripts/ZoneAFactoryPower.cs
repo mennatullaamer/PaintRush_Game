@@ -86,6 +86,8 @@ namespace PaintRush
 
         private void Update()
         {
+            if (Time.timeScale <= 0f) return;
+
             sawBlueFreeze |= shuttle.IsFrozen;
             Advance(0, receiving.Powered, receiving.Impact);
             Advance(1, inspectionBarrier == null, impacts[1] ?? stations[1].origin);
@@ -172,7 +174,7 @@ namespace PaintRush
         {
             motor.transform.position = origin;
             motor.pitch = pitch;
-            motor.PlayOneShot(startSound, 0.28f);
+            motor.PlayOneShot(startSound, 0.28f * MenuAudio.Sfx);
         }
 
         private static AudioClip CreateMotorSound()

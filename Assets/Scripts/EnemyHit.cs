@@ -25,7 +25,7 @@ public class EnemyHit : MonoBehaviour
         {
             if (playerHits[i].CompareTag("Player"))
             {
-                GameManager.Instance.Lose("Caught by the enemy!");
+                GameManager.Instance.Lose("A patrol robot caught you.");
                 return;
             }
         }

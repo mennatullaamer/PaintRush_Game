@@ -75,6 +75,43 @@ namespace StarterAssets
         [Tooltip("For locking the camera position on all axis")]
         public bool LockCameraPosition = false;
 
+        [Header("Rear camera (PaintRush)")]
+        [Tooltip("Use the robot heading for both camera yaw and relative movement.")]
+        public bool UseRearCamera;
+        [Tooltip("Multiplier on the processed pointer X delta.")]
+        [Min(.01f)] public float HorizontalMouseSensitivity = 3f;
+        [Tooltip("Multiplier on the processed pointer Y delta.")]
+        [Min(.01f)] public float VerticalMouseSensitivity = 2.5f;
+        [Min(.01f)] public float StickLookMultiplier = .55f;
+        [Min(.01f)] public float RearTurnSmoothTime = .085f;
+        [Min(1f)] public float KeyboardTurnSpeed = 90f;
+        [Min(.01f)] public float PitchSmoothTime = .10f;
+        public float StartingPitch = 8f;
+
+        public float ViewPitch { get; private set; }
+        public float LookYawOffset => UseRearCamera
+            ? Mathf.DeltaAngle(transform.eulerAngles.y, _cinemachineTargetYaw) : 0f;
+
+        public bool RearAimMovement { get; set; }
+        private float _movementReferenceYaw;
+        private bool _hasMovementReference;
+        private float _pitchVelocity;
+
+        [Header("Natural Camera Follow")]
+public bool AutoFollowBehind = true;
+
+[Min(0.01f)]
+public float CameraFollowSmoothTime = 0.35f;
+[Min(0.01f)]
+public float NaturalHorizontalSensitivity = 0.8f;
+
+[Min(0.01f)]
+public float NaturalVerticalSensitivity = 0.8f;
+
+private float _cameraFollowVelocity;
+private float _naturalMoveReferenceYaw;
+private bool _naturalMoveActive;
+
         // cinemachine
         private float _cinemachineTargetYaw;
         private float _cinemachineTargetPitch;
@@ -139,7 +176,13 @@ namespace StarterAssets
 
         private void Start()
         {
-            _cinemachineTargetYaw = CinemachineCameraTarget.transform.rotation.eulerAngles.y;
+            _cinemachineTargetYaw = UseRearCamera
+                ? transform.eulerAngles.y : CinemachineCameraTarget.transform.rotation.eulerAngles.y;
+            if (UseRearCamera)
+            {
+                ViewPitch = _cinemachineTargetPitch = Mathf.Clamp(StartingPitch, BottomClamp, TopClamp);
+                SetRearCameraRotation(transform.eulerAngles.y);
+            }
             
             _hasAnimator = TryGetComponent(out _animator);
             _controller = GetComponent<CharacterController>();
@@ -161,11 +204,15 @@ namespace StarterAssets
         {
             _hasAnimator = TryGetComponent(out _animator);
 
-            if (MovementLocked)
+            if (MovementLocked || (UseRearCamera && Time.deltaTime <= 0f))
             {
+                _hasMovementReference = false;
+                _naturalMoveActive = false;
+                _cameraFollowVelocity = 0f;
                 if (_hasAnimator) _animator.SetFloat(_animIDSpeed, 0f);
                 return;
             }
+            if (UseRearCamera) UpdateRearLook();
             JumpAndGravity();
             GroundedCheck();
             Move();
@@ -173,7 +220,7 @@ namespace StarterAssets
 
         private void LateUpdate()
         {
-            if (!MovementLocked) CameraRotation();
+            if (!UseRearCamera && !MovementLocked) CameraRotation();
         }
 
         private void AssignAnimationIDs()
@@ -200,25 +247,139 @@ namespace StarterAssets
             }
         }
 
-        private void CameraRotation()
-        {
-            // if there is an input and camera position is not fixed
-            if (_input.look.sqrMagnitude >= _threshold && !LockCameraPosition)
-            {
-                //Don't multiply mouse input by Time.deltaTime;
-                float deltaTimeMultiplier = _input.lookFromTouch ? Time.deltaTime : 1.0f;
+       private void CameraRotation()
+{
+    if (Time.deltaTime <= 0f)
+        return;
 
-                _cinemachineTargetYaw += _input.look.x * deltaTimeMultiplier;
-                _cinemachineTargetPitch += _input.look.y * deltaTimeMultiplier;
+    bool hasLookInput =
+        _input.look.sqrMagnitude >= _threshold;
+
+    if (hasLookInput && !LockCameraPosition)
+    {
+        float deltaTimeMultiplier =
+            _input.lookFromTouch ? Time.deltaTime : 1.0f;
+
+        _cinemachineTargetYaw +=
+    _input.look.x * deltaTimeMultiplier
+    * NaturalHorizontalSensitivity;
+
+_cinemachineTargetPitch +=
+    _input.look.y * deltaTimeMultiplier
+    * NaturalVerticalSensitivity;
+    }
+
+    if (AutoFollowBehind &&
+        !LockCameraPosition &&
+        !FaceAim &&
+        !RearAimMovement &&
+        _input.move.sqrMagnitude > 0.0001f &&
+        !hasLookInput)
+    {
+        _cinemachineTargetYaw = Mathf.SmoothDampAngle(
+            _cinemachineTargetYaw,
+            transform.eulerAngles.y,
+            ref _cameraFollowVelocity,
+            CameraFollowSmoothTime);
+    }
+    else
+    {
+        _cameraFollowVelocity = 0f;
+    }
+
+    _cinemachineTargetYaw = ClampAngle(
+        _cinemachineTargetYaw,
+        float.MinValue,
+        float.MaxValue);
+
+    _cinemachineTargetPitch = ClampAngle(
+        _cinemachineTargetPitch,
+        BottomClamp,
+        TopClamp);
+
+    ViewPitch = _cinemachineTargetPitch;
+
+    CinemachineCameraTarget.transform.rotation =
+        Quaternion.Euler(
+            _cinemachineTargetPitch + CameraAngleOverride,
+            _cinemachineTargetYaw,
+            0.0f);
+}
+
+        private void UpdateRearLook()
+        {
+            Vector2 look = LockCameraPosition ? Vector2.zero : _input.look;
+            if (!LockCameraPosition)
+            {
+                bool mouseDelta = IsCurrentDeviceMouse && !_input.lookFromTouch;
+                if (mouseDelta)
+                {
+                    look = Vector2.Scale(look, new Vector2(HorizontalMouseSensitivity, VerticalMouseSensitivity));
+                }
+                else
+                {
+                    look *= Time.deltaTime * (_input.lookFromTouch ? 1f : StickLookMultiplier);
+                }
+                _cinemachineTargetPitch = Mathf.Clamp(_cinemachineTargetPitch + look.y, BottomClamp, TopClamp);
             }
 
-            // clamp our rotations so our values are limited 360 degrees
-            _cinemachineTargetYaw = ClampAngle(_cinemachineTargetYaw, float.MinValue, float.MaxValue);
-            _cinemachineTargetPitch = ClampAngle(_cinemachineTargetPitch, BottomClamp, TopClamp);
+            // Latch one reference per continuous movement gesture. Camera follow yaw never feeds it back.
+            Vector2 move = _input.move;
 
-            // Cinemachine will follow this target
-            CinemachineCameraTarget.transform.rotation = Quaternion.Euler(_cinemachineTargetPitch + CameraAngleOverride,
-                _cinemachineTargetYaw, 0.0f);
+bool turningToMove =
+    !RearAimMovement && move.sqrMagnitude > 0.0001f;
+
+if (turningToMove)
+{
+    if (!_hasMovementReference)
+    {
+        _movementReferenceYaw = transform.eulerAngles.y;
+        _cinemachineTargetYaw = transform.eulerAngles.y;
+        _rotationVelocity = 0f;
+    }
+
+    if (Mathf.Abs(move.x) > 0.01f)
+    {
+        _cinemachineTargetYaw +=
+            move.x * KeyboardTurnSpeed * Time.deltaTime;
+
+        _movementReferenceYaw = _cinemachineTargetYaw;
+    }
+    else if (move.y < -0.01f)
+    {
+        _cinemachineTargetYaw = Mathf.MoveTowardsAngle(
+            _cinemachineTargetYaw,
+            _movementReferenceYaw + 180f,
+            KeyboardTurnSpeed * Time.deltaTime);
+    }
+
+    _cinemachineTargetYaw = Mathf.Repeat(
+        _cinemachineTargetYaw + look.x, 360f);
+}
+else
+{
+    if (_hasMovementReference)
+    {
+        _cinemachineTargetYaw = transform.eulerAngles.y;
+        _rotationVelocity = 0f;
+    }
+
+    _cinemachineTargetYaw = Mathf.Repeat(
+        _cinemachineTargetYaw + look.x, 360f);
+}
+
+_hasMovementReference = turningToMove;
+
+            float yaw = Mathf.SmoothDampAngle(transform.eulerAngles.y, _cinemachineTargetYaw,
+                ref _rotationVelocity, RearTurnSmoothTime);
+            ViewPitch = Mathf.SmoothDamp(ViewPitch, _cinemachineTargetPitch, ref _pitchVelocity, PitchSmoothTime);
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            SetRearCameraRotation(yaw);
+        }
+
+        private void SetRearCameraRotation(float yaw)
+        {
+            CinemachineCameraTarget.transform.rotation = Quaternion.Euler(ViewPitch + CameraAngleOverride, yaw, 0f);
         }
 
         private void Move()
@@ -231,12 +392,18 @@ namespace StarterAssets
             // note: Vector2's == operator uses approximation so is not floating point error prone, and is cheaper than magnitude
             // if there is no input, set the target speed to 0
             if (_input.move == Vector2.zero) targetSpeed = 0.0f;
+            if (UseRearCamera && !RearAimMovement)
+            {
+                // Keep the forward gait and ease translation while the chassis is still turning.
+                float yawError = Mathf.DeltaAngle(transform.eulerAngles.y, _cinemachineTargetYaw);
+                targetSpeed *= Mathf.Max(0f, Mathf.Cos(yawError * Mathf.Deg2Rad));
+            }
 
             // a reference to the players current horizontal velocity
             float currentHorizontalSpeed = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z).magnitude;
 
             float speedOffset = 0.1f;
-            float inputMagnitude = _input.analogMovement ? _input.move.magnitude : 1f;
+            float inputMagnitude = _input.analogMovement ? Mathf.Clamp01(_input.move.magnitude) : 1f;
 
             // accelerate or decelerate to target speed
             if (currentHorizontalSpeed < targetSpeed - speedOffset ||
@@ -263,13 +430,29 @@ namespace StarterAssets
 
             // note: Vector2's != operator uses approximation so is not floating point error prone, and is cheaper than magnitude
             // if there is a move input rotate player when the player is moving
-            if (_input.move != Vector2.zero)
-            {
-                _targetRotation = Mathf.Atan2(inputDirection.x, inputDirection.z) * Mathf.Rad2Deg +
-                                  _mainCamera.transform.eulerAngles.y;
-            }
+            if (!UseRearCamera)
+{
+    if (_input.move != Vector2.zero)
+    {
+        if (!_naturalMoveActive || FaceAim || !AutoFollowBehind)
+        {
+            _naturalMoveReferenceYaw =
+                _mainCamera.transform.eulerAngles.y;
+        }
 
-            if (FaceAim || _input.move != Vector2.zero)
+        _naturalMoveActive = true;
+
+        _targetRotation =
+            Mathf.Atan2(inputDirection.x, inputDirection.z)
+            * Mathf.Rad2Deg + _naturalMoveReferenceYaw;
+    }
+    else
+    {
+        _naturalMoveActive = false;
+    }
+}
+
+            if (!UseRearCamera && (FaceAim || _input.move != Vector2.zero))
             {
                 float desiredYaw = FaceAim ? _cinemachineTargetYaw : _targetRotation;
                 float rotation = Mathf.SmoothDampAngle(transform.eulerAngles.y, desiredYaw,
@@ -277,7 +460,9 @@ namespace StarterAssets
                 transform.rotation = Quaternion.Euler(0f, rotation, 0f);
             }
 
-            Vector3 targetDirection = Quaternion.Euler(0.0f, _targetRotation, 0.0f) * Vector3.forward;
+            Vector3 targetDirection = UseRearCamera
+                ? (RearAimMovement ? transform.rotation * inputDirection : transform.forward)
+                : Quaternion.Euler(0f, _targetRotation, 0f) * Vector3.forward;
 
             // move the player
             _controller.Move(targetDirection.normalized * (_speed * Time.deltaTime) +
@@ -388,7 +573,7 @@ namespace StarterAssets
                 if (FootstepAudioClips.Length > 0)
                 {
                     var index = Random.Range(0, FootstepAudioClips.Length);
-                    AudioSource.PlayClipAtPoint(FootstepAudioClips[index], transform.TransformPoint(_controller.center), FootstepAudioVolume);
+                    AudioSource.PlayClipAtPoint(FootstepAudioClips[index], transform.TransformPoint(_controller.center), FootstepAudioVolume * PlayerPrefs.GetFloat("PaintRush.Audio.Sfx", .8f));
                 }
             }
         }
@@ -397,7 +582,7 @@ namespace StarterAssets
         {
             if (animationEvent.animatorClipInfo.weight > 0.5f)
             {
-                AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume);
+                AudioSource.PlayClipAtPoint(LandingAudioClip, transform.TransformPoint(_controller.center), FootstepAudioVolume * PlayerPrefs.GetFloat("PaintRush.Audio.Sfx", .8f));
             }
         }
     }

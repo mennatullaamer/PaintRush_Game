@@ -35,7 +35,7 @@ public class BouncePad : MonoBehaviour
 
     void Update()
     {
-        if (!active) return;
+        if (!active || Time.timeScale <= 0f) return;
 
         if (!permanent)
         {
