@@ -12,10 +12,12 @@ public class PatrolMover : MonoBehaviour
     private float phase = 0f;
     private readonly Collider[] riders = new Collider[4];
     private int playerMask;
+    private bool isEnemy;
     private float freezeTimer = 0f;
     public bool IsFrozen { get { return freezeTimer > 0f; } }
     void Start()
     {
+        isEnemy = GetComponent<EnemyHit>() != null;
         startPos = transform.position;
         if (carryPlayer)
         {
@@ -31,6 +33,9 @@ public class PatrolMover : MonoBehaviour
 
     void Update()
     {
+        if (isEnemy && GameManager.Instance != null && GameManager.Instance.CinematicActive)
+            return;
+
         if (freezeTimer > 0f)
         {
             freezeTimer -= Time.deltaTime;

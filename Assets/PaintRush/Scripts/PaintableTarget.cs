@@ -100,7 +100,33 @@ namespace PaintRush
         }
 
         public bool IsCompleted => isActivated;
-        public bool AcceptsHit(Collider collider) => hitSurface == null || hitSurface == collider;
+        public Collider HitSurface => hitSurface;
+        private bool objectiveFinished;
+        public bool AcceptsHit(Collider collider) => !objectiveFinished && (hitSurface == null || hitSurface == collider);
+
+        public void SetObjectiveSurface(Collider surface)
+        {
+            hitSurface = surface;
+            autoCreateIndicator = false;
+            indicator?.SetCompleted(true);
+        }
+        public void SetFreezeDuration(float seconds) => freezeSeconds = seconds;
+
+        public void FinishObjective(Vector3 point)
+        {
+            objectiveFinished = true;
+            indicator?.SetCompleted(true);
+            if (hitSurface != null && hitSurface.isTrigger)
+            {
+                hitSurface.enabled = false;
+                hitSurface.GetComponent<TargetIndicator>()?.SetCompleted(true);
+                foreach (Renderer marker in hitSurface.GetComponentsInChildren<Renderer>())
+                    marker.enabled = false;
+            }
+            if (hitSurface == null && this is ReceivingPaintSwitch && TryGetComponent(out Renderer panel))
+                panel.enabled = false;
+            PaintShotEffectsPool.Instance?.SpawnPickupBurst(point, GetRequiredColor());
+        }
 
         public string SuccessFeedback => mode switch
         {
@@ -120,6 +146,7 @@ namespace PaintRush
 
         public void OnPainted(PaintColor color, Vector3 hitPoint, Vector3 hitNormal)
         {
+            if (objectiveFinished) return;
             if (!AcceptsColor(color))
             {
                 TriggerDeniedFeedback();

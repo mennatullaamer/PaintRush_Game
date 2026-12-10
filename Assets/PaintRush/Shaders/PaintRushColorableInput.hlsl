@@ -37,6 +37,7 @@ half _RevealRadius;
 half _RevealSoftness;
 #ifdef PAINTRUSH_FACTORY_REGION
     half _PR_FactoryRole;
+    half _PR_FactoryOwner;
 #endif
 UNITY_TEXTURE_STREAMING_DEBUG_VARS;
 CBUFFER_END

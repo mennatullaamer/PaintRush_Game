@@ -8,6 +8,7 @@ namespace PaintRush
     {
         [SerializeField] private Transform visual;
         private bool collected;
+        public Transform Visual => visual;
 
         private void Update()
         {

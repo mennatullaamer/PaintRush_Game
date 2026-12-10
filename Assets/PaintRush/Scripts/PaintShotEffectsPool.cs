@@ -43,6 +43,9 @@ namespace PaintRush
             public float totalDuration;
             public bool impactSpawned;
             public bool accepted;
+            public PaintShotAudio audio;
+            public PaintImpactReaction reaction;
+            public AudioClip authoredSplash, authoredReaction;
         }
 
         private readonly Queue<ActiveShot> freeShots = new Queue<ActiveShot>();
@@ -189,7 +192,8 @@ namespace PaintRush
             };
         }
 
-        public void SpawnShot(Vector3 muzzlePos, Vector3 hitPos, Vector3 hitNormal, PaintColor paintColor, bool accepted = true)
+        internal void SpawnShot(Vector3 muzzlePos, Vector3 hitPos, Vector3 hitNormal, PaintColor paintColor,
+            bool accepted, PaintShotAudio audio, PaintImpactReaction reaction, AudioClip authoredSplash, AudioClip authoredReaction)
         {
             ActiveShot shot = freeShots.Count > 0 ? freeShots.Dequeue() : CreatePooledShot(activeShots.Count + poolSize);
             Color c = GetUnityColor(paintColor);
@@ -204,6 +208,10 @@ namespace PaintRush
             shot.totalDuration = Mathf.Max(beamDuration, shotTravelTime + impactDuration);
             shot.impactSpawned = false;
             shot.accepted = accepted;
+            shot.audio = audio;
+            shot.reaction = reaction;
+            shot.authoredSplash = authoredSplash;
+            shot.authoredReaction = authoredReaction;
 
             shot.root.SetActive(true);
             shot.projectile.gameObject.SetActive(true);
@@ -235,6 +243,7 @@ namespace PaintRush
             shot.totalDuration = shotTravelTime + impactDuration;
             shot.impactSpawned = false;
             shot.accepted = true;
+            shot.audio = null;
 
             shot.root.SetActive(true);
             shot.projectile.gameObject.SetActive(false);
@@ -314,6 +323,7 @@ namespace PaintRush
         private void TriggerImpact(ref ActiveShot shot)
         {
             Vector3 pos = shot.endPos + shot.hitNormal * 0.03f;
+            if (shot.audio != null) shot.audio.Land(pos, shot.reaction, shot.authoredSplash, shot.authoredReaction);
             Quaternion rot = Quaternion.FromToRotation(Vector3.up, shot.hitNormal);
 
             shot.flash.gameObject.SetActive(true);

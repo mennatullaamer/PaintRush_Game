@@ -1,4 +1,6 @@
 using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
 
 namespace PaintRush
 {
@@ -27,6 +29,9 @@ namespace PaintRush
         private ColorBarrel[] refills;
         private ColorBarrel nearbyRefill;
         private GUIStyle label;
+        private Canvas objectiveCanvas;
+        private RectTransform objectiveFrame;
+        private TextMeshProUGUI objectiveTitle, objectiveHint;
         private string feedback;
         private float feedbackExpires;
 
@@ -81,6 +86,95 @@ namespace PaintRush
             }
         }
 
+        private void Update()
+        {
+            bool visible = game != null && game.state == GameState.Playing && !game.IsPaused
+                && !game.CinematicActive && !PaintRushNavigation.IsLoading;
+            if (!visible)
+            {
+                if (objectiveCanvas != null) objectiveCanvas.enabled = false;
+                return;
+            }
+
+            bool endgame = restoration != null && (restoration.ChallengeActive || restoration.ChallengeComplete);
+            bool showZone = !endgame && zoneObjectives != null && zoneObjectives.IsInZone
+                && (restoration == null || restoration.RegularCompleted > 0);
+            if (factoryObjectives == null && !showZone) return;
+
+            if (objectiveCanvas == null) CreateObjectivePanel();
+            objectiveCanvas.enabled = true;
+            var objective = showZone ? zoneObjectives.Current : factoryObjectives.Current;
+            LayoutObjective(objective.title, objective.hint);
+        }
+
+        private void CreateObjectivePanel()
+        {
+            var root = new GameObject("Gameplay objective overlay", typeof(RectTransform), typeof(Canvas));
+            root.transform.SetParent(transform, false);
+            objectiveCanvas = root.GetComponent<Canvas>();
+            objectiveCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            objectiveCanvas.sortingOrder = 1;
+
+            var panel = new GameObject("Objective panel", typeof(RectTransform), typeof(Image), typeof(Outline));
+            panel.transform.SetParent(root.transform, false);
+            objectiveFrame = panel.GetComponent<RectTransform>();
+            objectiveFrame.anchorMin = objectiveFrame.anchorMax = objectiveFrame.pivot = new Vector2(0f, 1f);
+            var background = panel.GetComponent<Image>();
+            background.color = Panel;
+            background.raycastTarget = false;
+            var outline = panel.GetComponent<Outline>();
+            outline.effectColor = Border;
+            outline.effectDistance = new Vector2(1f, -1f);
+
+            objectiveTitle = CreateObjectiveText("Title", Ink, FontStyles.Bold);
+            objectiveHint = CreateObjectiveText("Hint", Muted, FontStyles.Normal);
+        }
+
+        private TextMeshProUGUI CreateObjectiveText(string objectName, Color color, FontStyles style)
+        {
+            var child = new GameObject(objectName, typeof(RectTransform), typeof(TextMeshProUGUI));
+            child.transform.SetParent(objectiveFrame, false);
+            var text = child.GetComponent<TextMeshProUGUI>();
+            text.font = TMP_Settings.defaultFontAsset;
+            text.color = color;
+            text.fontStyle = style;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.raycastTarget = false;
+            text.richText = false;
+            text.lineSpacing = 3;
+            text.rectTransform.anchorMin = text.rectTransform.anchorMax = text.rectTransform.pivot = new Vector2(0f, 1f);
+            return text;
+        }
+
+        private void LayoutObjective(string title, string hint)
+        {
+            Rect safe = Screen.safeArea;
+            float scale = Mathf.Clamp(Mathf.Min(Screen.width / 800f, Screen.height / 440f), .5f, 2f);
+            bool stacked = safe.width < 540f * scale;
+            float width = Mathf.Min(400f * scale, safe.width - (stacked ? 28f : 280f) * scale);
+            float padding = 11f * scale;
+            float contentWidth = Mathf.Max(1f, width - 2f * padding);
+            objectiveFrame.anchoredPosition = new Vector2(safe.xMin + 14f * scale,
+                -(Screen.height - safe.yMax + (stacked ? 239f : 14f) * scale));
+
+            float titleHeight = LayoutText(objectiveTitle, title, Mathf.Max(14f, 16f * scale), padding, padding, contentWidth);
+            float gap = string.IsNullOrEmpty(hint) ? 0f : 5f * scale;
+            float hintHeight = LayoutText(objectiveHint, hint, Mathf.Max(12f, 13f * scale), padding,
+                padding + titleHeight + gap, contentWidth);
+            objectiveFrame.sizeDelta = new Vector2(width, 2f * padding + titleHeight + gap + hintHeight);
+        }
+
+        private static float LayoutText(TextMeshProUGUI text, string value, float size, float x, float y, float width)
+        {
+            if (text.text != value) text.text = value;
+            text.fontSize = size;
+            float height = string.IsNullOrEmpty(value) ? 0f : Mathf.Ceil(text.GetPreferredValues(value, width, 0f).y);
+            text.rectTransform.anchoredPosition = new Vector2(x, -y);
+            text.rectTransform.sizeDelta = new Vector2(width, height);
+            return height;
+        }
+
         private void ShowFeedback(string message)
         {
             feedback = message;
@@ -89,7 +183,7 @@ namespace PaintRush
 
         private void OnGUI()
         {
-            if (game == null || game.IsPaused || PaintRushNavigation.IsLoading) return;
+            if (game == null || game.IsPaused || game.CinematicActive || PaintRushNavigation.IsLoading) return;
 
             if (Event.current.type != EventType.Repaint || paintGun == null || game.state != GameState.Playing)
                 return;
@@ -110,18 +204,11 @@ namespace PaintRush
 
             try
             {
-                bool showZone = zoneObjectives != null && zoneObjectives.IsInZone;
-
                 string energy = $"{game.EnergyCellCount} / {FactoryCoreConsole.RequiredEnergy}";
 
                 DrawStatus(right - 254f, top + 14f, energy);
 
                 DrawRestoration(right - 254f, top + 87f);
-
-                if (showZone)
-                    DrawObjective(left, right, top, zoneObjectives.Current);
-                else if (factoryObjectives != null)
-                    DrawObjective(left, right, top, factoryObjectives.Current);
 
                 DrawCharges(safeCenter, bottom - 66f);
                 DrawReticle(center);
@@ -149,24 +236,6 @@ namespace PaintRush
             {
                 GUI.matrix = previousMatrix;
             }
-        }
-
-        private void DrawObjective(float left, float right, float top, (string title, string hint) objective)
-        {
-            float available = right - left;
-            bool stack = available < 540f;
-
-            float x = left + 14f;
-
-            float y = top + (stack ? 240f : 14f);
-
-            float width = Mathf.Min(374f,
-                available - (stack ? 28f : 275f));
-            bool hasHint = objective.hint.Length > 0;
-            DrawPanel(new Rect(x, y, width, hasHint ? 55f : 37f));
-            Text(new Rect(x + 11f, y + 6f, width - 22f, 25f), objective.title, width < 245f ? 12 : 15, Ink);
-            if (hasHint)
-                Text(new Rect(x + 11f, y + 30f, width - 22f, 19f), objective.hint, width < 315f ? 10 : 12, Muted);
         }
 
         private void DrawStatus(float x, float y, string energy)
@@ -242,7 +311,7 @@ namespace PaintRush
             Fill(new Rect(x + 10, y + 68, 220, 1), Border);
 
             Text(new Rect(x + 10, y + 73, 220, 18),
-                $"{total - completed} regions remaining", 12, Ink);
+                $"{total - completed} objectives remaining", 12, Ink);
 
             Text(new Rect(x + 10, y + 93, 220, 18),
                 $"{missingEnergy} energy cells remaining", 12, Ink);

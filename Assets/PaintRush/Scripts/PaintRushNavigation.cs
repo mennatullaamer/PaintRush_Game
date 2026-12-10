@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 namespace PaintRush
 {
@@ -11,7 +10,6 @@ namespace PaintRush
         public const string MainMenuPath = "Assets/Scenes/MainMenu.unity";
         public const string GameplayPath = "Assets/Scenes/SampleScene.unity";
         private static PaintRushNavigation current;
-        private CanvasGroup curtain;
         private bool loading;
 
         public static bool IsLoading => current != null && current.loading;
@@ -33,7 +31,7 @@ namespace PaintRush
             }
 
             if (current == null)
-                current = new GameObject("PaintRush Scene Transition", typeof(RectTransform)).AddComponent<PaintRushNavigation>();
+                current = new GameObject("PaintRush Scene Transition").AddComponent<PaintRushNavigation>();
 
             current.loading = true;
             onAccepted?.Invoke();
@@ -42,27 +40,10 @@ namespace PaintRush
             return true;
         }
 
-        private void Awake()
-        {
-            DontDestroyOnLoad(gameObject);
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 1000;
-            gameObject.AddComponent<GraphicRaycaster>();
-            curtain = gameObject.AddComponent<CanvasGroup>();
-            var cover = new GameObject("Fade", typeof(RectTransform), typeof(Image));
-            cover.transform.SetParent(transform, false);
-            var rect = (RectTransform)cover.transform;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            cover.GetComponent<Image>().color = new Color32(7, 13, 21, 255);
-        }
+        private void Awake() => DontDestroyOnLoad(gameObject);
 
         private IEnumerator Transition(string path, int index)
         {
-            curtain.blocksRaycasts = true;
-            yield return Fade(0f, 1f, .20f);
-
             AsyncOperation operation = null;
             try
             {
@@ -82,21 +63,9 @@ namespace PaintRush
             if (operation != null)
                 yield return operation;
 
-            yield return Fade(1f, 0f, .28f);
             loading = false;
-            curtain.blocksRaycasts = false;
             if (GameManager.Instance != null)
                 GameManager.Instance.RefreshPresentation();
-        }
-
-        private IEnumerator Fade(float from, float to, float duration)
-        {
-            for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
-            {
-                curtain.alpha = Mathf.SmoothStep(from, to, elapsed / duration);
-                yield return null;
-            }
-            curtain.alpha = to;
         }
     }
 }

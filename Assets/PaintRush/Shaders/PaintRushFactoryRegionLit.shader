@@ -40,6 +40,7 @@ Shader "PaintRush/Factory Region Lit"
         [Normal] _DetailNormalMap("Normal Map", 2D) = "bump" {}
 
         [Header(PaintRush Color Reveal)]
+        [HideInInspector] _PR_FactoryOwner("Exclusive factory district", Float) = 0.0
         [HideInInspector] _PR_FactoryRole("Factory surface role", Float) = 0.0
         _RevealCenter("Reveal Center", Vector) = (0, 0, 0, 0)
         _RevealRadius("Reveal Radius", Float) = 0.0

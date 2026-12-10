@@ -35,6 +35,7 @@ namespace PaintRush
         [SerializeField] private AudioClip fireYellowClip;
         [SerializeField] private AudioClip switchColorClip;
         [SerializeField] private AudioClip impactClip;
+        [SerializeField] private AudioClip successClip;
         [SerializeField] private AudioClip deniedClip;
         [SerializeField] private AudioClip emptyClip;
 
@@ -59,6 +60,14 @@ namespace PaintRush
         private float nextFireTime = 0f;
 
         private Camera mainCamera;
+        private PaintShotAudio shotAudio;
+
+        private struct Shot
+        {
+            public Vector3 muzzle, point, normal;
+            public IPaintable target;
+            public bool hit;
+        }
         private Renderer[] indicatorRenderers;
         private MaterialPropertyBlock mpb;
 
@@ -80,6 +89,8 @@ namespace PaintRush
 
             if (audioSource == null)
                 audioSource = GetComponent<AudioSource>();
+            shotAudio = gameObject.AddComponent<PaintShotAudio>();
+            shotAudio.Initialize(audioSource);
         }
 
         private void Start()
@@ -126,8 +137,9 @@ namespace PaintRush
             if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.GameplayInputBlocked))
                 return;
 
-            UpdateAimPreview();
-            HandleFireInput();
+            Shot shot = ResolveShot();
+            UpdateAimPreview(shot);
+            HandleFireInput(shot);
         }
 
         public int GetAmmo(PaintColor color)
@@ -190,7 +202,7 @@ namespace PaintRush
 
         private float queuedShotUntil;
 
-        private void HandleFireInput()
+        private void HandleFireInput(Shot shot)
         {
             if (GameManager.Instance != null && GameManager.Instance.CinematicActive)
             {
@@ -211,91 +223,76 @@ namespace PaintRush
 
             queuedShotUntil = 0f;
             nextFireTime = Time.time + fireCooldown;
-            Fire();
+            Fire(shot);
         }
 
-        private void UpdateAimPreview()
+        private void UpdateAimPreview(Shot shot)
         {
-            HasValidTarget = false;
-            CurrentTargetAcceptsActiveColor = false;
-            CurrentTargetRequiredColor = PaintColor.None;
-
-            if (TryGetCenterScreenHit(out RaycastHit hit, out _))
-            {
-                IPaintable paintable = ResolvePaintable(hit.collider);
-                Vector3 muzzle = GetMuzzlePosition();
-                if (paintable != null && !TryGetMuzzleBlock(ref muzzle, hit.point, hit.collider, out _))
-                {
-                    HasValidTarget = true;
-                    if (paintable is PaintableTarget pt)
-                    {
-                        CurrentTargetRequiredColor = pt.GetRequiredColor();
-                        CurrentTargetAcceptsActiveColor = pt.AcceptsColor(ActiveColor);
-                    }
-                    else
-                        CurrentTargetAcceptsActiveColor = true;
-                }
-            }
+            HasValidTarget = shot.target != null;
+            CurrentTargetRequiredColor = shot.target is PaintableTarget target ? target.GetRequiredColor() : PaintColor.None;
+            CurrentTargetAcceptsActiveColor = HasValidTarget && (CurrentTargetRequiredColor == PaintColor.None ||
+                CurrentTargetRequiredColor == ActiveColor);
         }
 
         private StarterAssets.ThirdPersonController locomotion;
         private float faceShotUntil;
         public bool FacesAim => IsAiming || Time.time < faceShotUntil || (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
 
-        public void Fire()
+        public void Fire() => Fire(ResolveShot());
+
+        private void Fire(Shot shot)
         {
             if (Time.timeScale <= 0f || (GameManager.Instance != null && GameManager.Instance.GameplayInputBlocked)) return;
             faceShotUntil = Time.time + .44f;
             if (ammo[activeIndex] <= 0)
             {
-                PlayClip(emptyClip);
+                shotAudio.Empty(emptyClip);
                 OnFeedbackMessage?.Invoke($"Out of {ActiveColor} paint!");
                 return;
             }
 
             ammo[activeIndex]--;
             PaintColor firedColor = ActiveColor;
+            AudioClip authoredFire = firedColor == PaintColor.Red ? fireRedClip
+                : firedColor == PaintColor.Blue ? fireBlueClip : fireYellowClip;
+            shotAudio.Launch(firedColor, authoredFire);
             OnAmmoChanged?.Invoke(firedColor, ammo[activeIndex]);
 
-            Vector3 muzzlePos = GetMuzzlePosition();
-            bool didHit = TryGetCenterScreenHit(out RaycastHit hit, out Ray ray);
-            Vector3 targetPoint = didHit ? hit.point : (ray.origin + ray.direction * maxRange);
-            Vector3 targetNormal = didHit ? hit.normal : -ray.direction;
-
-            bool accepted = true;
-            if (TryGetMuzzleBlock(ref muzzlePos, targetPoint, didHit ? hit.collider : null, out RaycastHit obstruction))
+            PaintImpactReaction reaction = PaintImpactReaction.Surface;
+            if (shot.target != null)
             {
-                targetPoint = obstruction.point;
-                targetNormal = obstruction.normal;
-                accepted = false;
-                PlayClip(deniedClip);
-            }
-            else if (didHit)
-            {
-                IPaintable paintable = ResolvePaintable(hit.collider);
-                if (paintable != null)
-                {
-                    if (paintable is PaintableTarget pt)
-                        accepted = pt.AcceptsColor(firedColor);
-
-                    bool alreadyPowered = paintable is PaintableTarget completed && completed.IsCompleted;
-                    paintable.OnPainted(firedColor, hit.point, hit.normal);
-                    if (accepted && paintable is PaintableTarget painted)
-                        OnFeedbackMessage?.Invoke(alreadyPowered ? "Already online" : painted.SuccessFeedback);
-                    PlayClip(accepted ? impactClip : deniedClip);
-                    if (!accepted) OnFeedbackMessage?.Invoke("Wrong colour");
-                }
-                else
-                {
-                    accepted = false;
-                    PlayClip(deniedClip);
-                }
+                PaintableTarget target = shot.target as PaintableTarget;
+                bool accepted = target == null || target.AcceptsColor(firedColor);
+                bool alreadyPowered = target != null && target.IsCompleted;
+                reaction = accepted ? PaintImpactReaction.Correct : PaintImpactReaction.Wrong;
+                shot.target.OnPainted(firedColor, shot.point, shot.normal);
+                if (accepted && target != null)
+                    OnFeedbackMessage?.Invoke(alreadyPowered ? "Already online" : target.SuccessFeedback);
+                else if (!accepted)
+                    OnFeedbackMessage?.Invoke("Wrong colour");
             }
 
-            PlayFireClip(firedColor);
+            PaintShotEffectsPool.Instance?.SpawnShot(shot.muzzle, shot.point, shot.normal, firedColor,
+                reaction != PaintImpactReaction.Wrong && shot.target != null, shot.hit ? shotAudio : null, reaction,
+                impactClip, reaction == PaintImpactReaction.Correct ? successClip : deniedClip);
+        }
 
-            if (PaintShotEffectsPool.Instance != null)
-                PaintShotEffectsPool.Instance.SpawnShot(muzzlePos, targetPoint, targetNormal, firedColor, accepted);
+        private Shot ResolveShot()
+        {
+            Vector3 muzzle = GetMuzzlePosition();
+            bool hitSurface = TryGetCenterScreenHit(out RaycastHit hit, out Ray ray);
+            Vector3 point = hitSurface ? hit.point : ray.GetPoint(maxRange);
+            if (TryGetMuzzleBlock(ref muzzle, point, hitSurface ? hit.collider : null, out RaycastHit cover))
+                return new Shot { muzzle = muzzle, point = cover.point, normal = cover.normal, hit = true };
+
+            return new Shot
+            {
+                muzzle = muzzle,
+                point = point,
+                normal = hitSurface ? hit.normal : -ray.direction,
+                hit = hitSurface,
+                target = hitSurface ? ResolvePaintable(hit.collider) : null
+            };
         }
 
         private Vector3 GetMuzzlePosition() => muzzlePoint != null
@@ -469,16 +466,6 @@ namespace PaintRush
             go.layer = layer;
             for (int i = 0; i < go.transform.childCount; i++)
                 SetLayerRecursive(go.transform.GetChild(i).gameObject, layer);
-        }
-
-        private void PlayFireClip(PaintColor c)
-        {
-            switch (c)
-            {
-                case PaintColor.Red: PlayClip(fireRedClip); break;
-                case PaintColor.Blue: PlayClip(fireBlueClip); break;
-                case PaintColor.Yellow: PlayClip(fireYellowClip); break;
-            }
         }
 
         private void PlayClip(AudioClip clip)

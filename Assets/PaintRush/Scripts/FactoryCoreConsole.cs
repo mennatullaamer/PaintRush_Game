@@ -26,18 +26,43 @@ namespace PaintRush
         private Camera shotCamera;
         private CinemachineBrain brain;
         private StarterAssets.ThirdPersonController locomotion;
-        private Vector3 gameplayPosition, shotPosition;
-        private Quaternion gameplayRotation, shotRotation;
+        private Vector3 gameplayPosition;
+        private Quaternion gameplayRotation;
         private float gameplayFov;
+        private bool brainWasEnabled;
+        private float revealElapsed;
+        private Vector3 liftPosition;
+        private readonly RaycastHit[] cameraHits = new RaycastHit[24];
+        private const float LegDuration = 2.15f;
+        private static readonly Vector3[] ShotPositions =
+        {
+            new(-2, 5.2f, 14), new(4, 5.3f, 5), new(1, 5.2f, -6),
+            new(0, 3.9f, -11), new(0, 3.9f, -13.5f), new(-1, 5.2f, -20),
+            new(0, 5.3f, -27), new(2, 5.2f, -19), new(0, 3.9f, -13.5f),
+            new(0, 3.9f, -11), new(-3, 5.2f, 2), new(-2, 5.15f, 15)
+        };
+        private static readonly Vector3[] ShotFocus =
+        {
+            new(2, 1.5f, 15), new(-5, 1.4f, 8), new(3, 1.2f, -5),
+            new(0, 2.15f, -17), new(5, 1.8f, -21), new(-7, 1.6f, -25),
+            new(0, 1.4f, -35), new(5, 1.4f, -15), new(0, 2.0f, -7),
+            new(0, 2.1f, -5), new(6, 1.7f, 11), new(0, 2.15f, 21)
+        };
 
         public event System.Action<string> Feedback;
         public bool IsNear => (player.position - transform.position).sqrMagnitude <= reach * reach;
         public bool IsStarting => starting;
         public bool IsOnline => online;
+        public FactoryDistrictRestoration Restoration => restoration;
+        public bool ObjectivesReady => restoration.ReadyForCore;
         public bool CanFinish => online && exit.IsFullyOpen && game.EnergyCellCount >= RequiredEnergy
             && restoration.FinalPowerReady;
 
-        private void Awake() => lampColor = new MaterialPropertyBlock();
+        private void Awake()
+        {
+            lampColor = new MaterialPropertyBlock();
+            player.TryGetComponent(out locomotion);
+        }
 
         private void Update()
         {
@@ -57,8 +82,8 @@ namespace PaintRush
                 }
             }
 
-            if (game.state == GameState.Playing && !online && !starting && IsNear && energy >= RequiredEnergy
-                && player.GetComponent<CharacterController>().isGrounded)
+            if (game.state == GameState.Playing && !game.GameplayInputBlocked && !online && !starting && IsNear && energy >= RequiredEnergy && ObjectivesReady
+                && (locomotion != null ? locomotion.Grounded : player.GetComponent<CharacterController>().isGrounded))
                 BeginSequence();
         }
 
@@ -67,7 +92,6 @@ namespace PaintRush
             starting = true;
             game.BeginCompletion();
             game.CinematicActive = true;
-            locomotion = player.GetComponent<StarterAssets.ThirdPersonController>();
             if (locomotion != null) locomotion.MovementLocked = true;
             shotCamera = Camera.main;
             if (shotCamera != null)
@@ -76,12 +100,9 @@ namespace PaintRush
                 gameplayPosition = shotCamera.transform.position;
                 gameplayRotation = shotCamera.transform.rotation;
                 gameplayFov = shotCamera.fieldOfView;
-                // Keep the shot on the approach side of the door, above the player.
-                shotPosition = transform.position + new Vector3(3.2f, 2.65f, -3.9f);
-                Vector3 focus = Vector3.Lerp(transform.position + Vector3.up * 1.15f,
-                    exit.transform.position + Vector3.up * .4f, .48f);
-                shotRotation = Quaternion.LookRotation(focus - shotPosition);
-                if (brain != null) brain.enabled = false;
+                liftPosition = new Vector3(gameplayPosition.x, 5.15f, gameplayPosition.z);
+                brainWasEnabled = brain != null && brain.enabled;
+                if (brainWasEnabled) brain.enabled = false;
             }
 
             FindFirstObjectByType<ZoneAFactoryPower>()?.PlayFactoryStartup(transform.position);
@@ -104,26 +125,105 @@ namespace PaintRush
                 PaintShotEffectsPool.Instance?.SpawnPickupBurst(transform.position + Vector3.up * 1.55f, PaintColor.Blue);
             }
 
-            bool returning = elapsed >= 4.1f && exit.IsFullyOpen && restoration.FinalPowerReady;
-            if (returning) returnProgress = Mathf.MoveTowards(returnProgress, 1f, Time.deltaTime / 1.05f);
-            if (shotCamera != null)
+            if (!exit.IsFullyOpen || !restoration.FinalPowerReady)
+                return;
+
+            revealElapsed += Time.deltaTime;
+            float total = LegDuration * (ShotPositions.Length + 1) + 2.5f;
+            if (shotCamera != null && revealElapsed < total)
             {
-                float blend = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / 1.1f))
-                    * (1f - Mathf.SmoothStep(0f, 1f, returnProgress));
-                shotCamera.transform.SetPositionAndRotation(Vector3.Lerp(gameplayPosition, shotPosition, blend),
-                    Quaternion.Slerp(gameplayRotation, shotRotation, blend));
-                shotCamera.fieldOfView = Mathf.Lerp(gameplayFov, 53f, blend);
+                if (revealElapsed < 2.5f)
+                    LiftAboveExit();
+                else
+                    UpdateReveal(Mathf.Min((revealElapsed - 2.5f) / LegDuration, ShotPositions.Length + .999f));
+                return;
             }
 
-            if (returnProgress < 1f) return;
-            if (brain != null) brain.enabled = true;
+            if (shotCamera != null)
+            {
+                shotCamera.transform.SetPositionAndRotation(gameplayPosition, gameplayRotation);
+                shotCamera.fieldOfView = gameplayFov;
+            }
+            if (brainWasEnabled && brain != null) brain.enabled = true;
             game.CinematicActive = false;
             if (locomotion != null) locomotion.MovementLocked = false;
             starting = false;
             online = true;
+            game.RefreshPresentation();
             Feedback?.Invoke("The Factory Core is online. Walk through the exit.");
         }
 
-        private float returnProgress;
+        private void LiftAboveExit()
+        {
+            float t = Mathf.SmoothStep(0f, 1f, revealElapsed / 2.5f);
+            Vector3 position = AvoidGeometry(shotCamera.transform.position, Vector3.Lerp(gameplayPosition, liftPosition, t));
+            Vector3 focus = ShotFocus[0] - position;
+            shotCamera.transform.SetPositionAndRotation(position,
+                Quaternion.Slerp(gameplayRotation, Quaternion.LookRotation(focus), t));
+            shotCamera.fieldOfView = Mathf.Lerp(gameplayFov, 66f, t);
+            if (revealElapsed + Time.deltaTime >= 2.5f) liftPosition = position;
+        }
+
+        private void UpdateReveal(float progress)
+        {
+            int segment = Mathf.FloorToInt(progress);
+            float t = progress - segment;
+            bool entering = segment == 0;
+            bool returning = segment == ShotPositions.Length;
+            if (entering || returning) t = Mathf.SmoothStep(0f, 1f, t);
+
+            Vector3 from = entering ? liftPosition : ShotPositions[segment - 1];
+            Vector3 to = returning ? gameplayPosition : ShotPositions[segment];
+            Vector3 previous = segment <= 1 ? liftPosition : ShotPositions[segment - 2];
+            Vector3 next = segment >= ShotPositions.Length - 1 ? gameplayPosition : ShotPositions[segment + 1];
+            Vector3 desired = Spline(previous, from, to, next, t);
+            Vector3 current = shotCamera.transform.position;
+            Vector3 actual = AvoidGeometry(current, Vector3.MoveTowards(current, desired, 10f * Time.deltaTime));
+            Vector3 fromLook = entering ? ShotFocus[0] : ShotFocus[segment - 1];
+            Vector3 toLook = returning ? gameplayPosition + gameplayRotation * Vector3.forward * 5f : ShotFocus[segment];
+            Vector3 view = Vector3.Lerp(fromLook, toLook, Mathf.SmoothStep(0f, 1f, t)) - actual;
+            Quaternion rotation = view.sqrMagnitude > .01f ? Quaternion.LookRotation(view) : shotCamera.transform.rotation;
+            if (returning) rotation = Quaternion.Slerp(rotation, gameplayRotation, t);
+            shotCamera.transform.SetPositionAndRotation(actual, rotation);
+            float wideFov = 66f + 5f * Mathf.Sin(Mathf.PI * progress / (ShotPositions.Length + 1));
+            shotCamera.fieldOfView = entering ? Mathf.Lerp(66f, wideFov, t)
+                : returning ? Mathf.Lerp(wideFov, gameplayFov, t) : wideFov;
+        }
+
+        private Vector3 AvoidGeometry(Vector3 current, Vector3 desired)
+        {
+            Vector3 delta = desired - current;
+            Vector3 position = SweepCamera(current, delta, out Vector3 normal);
+            if (normal == Vector3.zero) return position;
+
+            // Follow the obstacle instead of pinning the shot against its first contact.
+            Vector3 slide = Vector3.ProjectOnPlane(desired - position, normal);
+            return SweepCamera(position, slide, out _);
+        }
+
+        private Vector3 SweepCamera(Vector3 origin, Vector3 delta, out Vector3 normal)
+        {
+            normal = Vector3.zero;
+            float distance = delta.magnitude;
+            if (distance < .001f) return origin;
+            Vector3 direction = delta / distance;
+            int playerLayer = player.gameObject.layer;
+            int count = Physics.SphereCastNonAlloc(origin, .24f, direction, cameraHits, distance, ~(1 << playerLayer),
+                QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                float clearance = cameraHits[i].distance - .05f;
+                if (clearance >= distance) continue;
+                distance = Mathf.Max(0f, clearance);
+                normal = cameraHits[i].normal;
+            }
+            return origin + direction * distance;
+        }
+
+        private static Vector3 Spline(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float t)
+        {
+            return .5f * (2f * b + (c - a) * t + (2f * a - 5f * b + 4f * c - d) * t * t
+                + (3f * b - a - 3f * c + d) * t * t * t);
+        }
     }
 }

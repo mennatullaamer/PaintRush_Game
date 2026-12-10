@@ -20,6 +20,9 @@ namespace PaintRush
         private GameObject freezeBarRoot;
         private Camera mainCam;
         private Transform aimSurface;
+        private bool mounted;
+        private Vector3 mountedNormal;
+        private float mountedDiameter;
 
         private bool completed;
         private float freezeTotalDuration;
@@ -39,6 +42,14 @@ namespace PaintRush
             ApplyColorVisuals();
         }
 
+        public void InitializeMounted(PaintColor color, Vector3 outward, float diameter)
+        {
+            mounted = true;
+            mountedNormal = outward;
+            mountedDiameter = diameter;
+            Initialize(color, transform);
+        }
+
         private void Start()
         {
             mainCam = Camera.main;
@@ -51,7 +62,7 @@ namespace PaintRush
             if (badgeRoot == null) return;
 
             if (mainCam == null) mainCam = Camera.main;
-            if (mainCam != null && badgeRoot.activeSelf)
+            if (!mounted && mainCam != null && badgeRoot.activeSelf)
             {
                 badgeRoot.transform.rotation = Quaternion.LookRotation(
                     badgeRoot.transform.position - mainCam.transform.position,
@@ -106,6 +117,14 @@ namespace PaintRush
                 Mathf.Abs(ls.z) > 0.01f ? 1f / ls.z : 1f);
             badgeRoot.transform.localScale = invScale * 0.0085f;
             badgeRoot.transform.localPosition = new Vector3(0f, autoY * invScale.y, 0f);
+            if (mounted)
+            {
+                badgeRoot.transform.SetParent(null, false);
+                badgeRoot.transform.SetPositionAndRotation(anchor.position + mountedNormal * .075f,
+                    Quaternion.LookRotation(-mountedNormal));
+                badgeRoot.transform.localScale = Vector3.one * (mountedDiameter / 84f);
+                badgeRoot.transform.SetParent(anchor, true);
+            }
 
             Canvas canvas = badgeRoot.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
@@ -120,7 +139,7 @@ namespace PaintRush
             bg.color = new Color(0.08f, 0.10f, 0.13f, 0.85f);
             RectTransform bgRt = bgGo.GetComponent<RectTransform>();
             bgRt.sizeDelta = new Vector2(68f, 68f);
-            bgRt.anchoredPosition = new Vector2(0f, 10f);
+            bgRt.anchoredPosition = mounted ? Vector2.zero : new Vector2(0f, 10f);
 
             // Colored outer ring
             GameObject ringGo = new GameObject("Ring");

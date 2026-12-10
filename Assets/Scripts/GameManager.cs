@@ -71,7 +71,7 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        if (!CinematicActive && !completing && keyboard?.escapeKey.wasPressedThisFrame == true)
+        if (!CinematicActive && keyboard?.escapeKey.wasPressedThisFrame == true)
         {
             if (!paused) Pause();
             else if (menus == null || !menus.TryBack()) Resume();
@@ -88,7 +88,7 @@ public class GameManager : MonoBehaviour
 
     public void Pause()
     {
-        if (state != GameState.Playing || paused || completing || CinematicActive || PaintRushNavigation.IsLoading) return;
+        if (state != GameState.Playing || paused || CinematicActive || PaintRushNavigation.IsLoading) return;
         paused = true;
         MenuAudio.Play(MenuCue.Pause);
         RefreshPresentation();
